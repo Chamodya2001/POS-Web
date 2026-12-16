@@ -1,32 +1,44 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     LayoutDashboard, Store, ShoppingBag, Users,
-    Settings, LogOut, Package, UserCheck, UserPlus, BarChart3, Building2, TrendingUp, Tag
+    Settings, LogOut, Package, UserCheck, UserPlus, BarChart3, Building2, TrendingUp, Tag, ChevronDown
 } from 'lucide-react';
 import clsx from 'clsx';
 
 import { useAuth } from '../context/AuthContext';
 
+const employeeItems = [
+    { id: 'employees', icon: Users, label: 'Employee Details' },
+    { id: 'employee-report', icon: BarChart3, label: 'Employee Report' },
+];
+
 const Sidebar = ({ activeTab, onTabChange }) => {
     const { logout, user } = useAuth();
+    const isEmployeeActive = employeeItems.some(item => item.id === activeTab);
+    const [employeeExpansion, setEmployeeExpansion] = useState(() => ({
+        activeTab,
+        isOpen: isEmployeeActive,
+    }));
+    const isEmployeeOpen = employeeExpansion.activeTab === activeTab
+        ? employeeExpansion.isOpen
+        : isEmployeeActive;
 
     const menuItems = [
         { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
         { id: 'pos', icon: Store, label: 'POS System' },
-        { id: 'products', icon: Package, label: 'Products' },
-        { id: 'categories', icon: Tag, label: 'Categories' },
-        { id: 'stock', icon: TrendingUp, label: 'Stock Manage' },
         { id: 'orders', icon: ShoppingBag, label: 'Orders' },
+        { id: 'products', icon: Package, label: 'Products' },
+        { id: 'categories', icon: Tag, label: 'Categories' }, 
         { id: 'customers', icon: Users, label: 'Customers' },
-        { id: 'add-customer', icon: UserPlus, label: 'Add Customer' },
+        // { id: 'add-customer', icon: UserPlus, label: 'Add Customer' },
         { id: 'suppliers', icon: Building2, label: 'Suppliers' },
-        { id: 'add-supplier', icon: UserPlus, label: 'Add Supplier' },
-        { id: 'employees', icon: Users, label: 'Employee Details' },
-        { id: 'employee-report', icon: BarChart3, label: 'Employee Report' },
+        { id: 'stock', icon: TrendingUp, label: 'Stock Manage' },
+        // { id: 'add-supplier', icon: UserPlus, label: 'Add Supplier' },
+        { id: 'employee-group', icon: Users, label: 'Employee', children: employeeItems },
         { id: 'settings', icon: Settings, label: 'Settings' },
     ].filter(item => {
         if (user?.role === 'admin') {
-            return !['orders', 'employee-report', 'employees'].includes(item.id);
+            return !['orders', 'employee-report', 'employees', 'employee-group'].includes(item.id);
         }
         if (user?.role === 'super_admin') {
             return item.id !== 'pos';
@@ -48,6 +60,63 @@ const Sidebar = ({ activeTab, onTabChange }) => {
             <nav className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-2 mt-2 custom-scrollbar">
                 {menuItems.map((item) => {
                     const Icon = item.icon;
+                    if (item.children) {
+                        const isActive = item.children.some(child => child.id === activeTab);
+
+                        return (
+                            <div key={item.id}>
+                                <button
+                                    onClick={() => setEmployeeExpansion({
+                                        activeTab,
+                                        isOpen: !isEmployeeOpen,
+                                    })}
+                                    aria-expanded={isEmployeeOpen}
+                                    className={clsx(
+                                        "w-full flex items-center p-3 rounded-xl transition-all duration-200 group relative overflow-hidden",
+                                        isActive
+                                            ? "bg-primary-50 dark:bg-primary-900/10 text-primary-600 dark:text-primary-400 shadow-sm"
+                                            : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+                                    )}
+                                >
+                                    {isActive && (
+                                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-primary-600 rounded-r-full" />
+                                    )}
+                                    <Icon className={clsx("w-5 h-5 min-w-[20px]", isActive && "fill-current opacity-20")} />
+                                    <span className="hidden md:block ml-3 font-medium text-sm">Employee</span>
+                                    <ChevronDown className={clsx(
+                                        "hidden md:block ml-auto w-4 h-4 transition-transform duration-200",
+                                        isEmployeeOpen && "rotate-180"
+                                    )} />
+                                </button>
+                                {isEmployeeOpen && item.children.map(child => {
+                                    const ChildIcon = child.icon;
+                                    const isChildActive = activeTab === child.id;
+
+                                    return (
+                                        <button
+                                            key={child.id}
+                                            onClick={() => onTabChange(child.id)}
+                                            className={clsx(
+                                                "w-full flex items-center p-3 pl-5 md:pl-11 mt-1 rounded-xl transition-all duration-200 group relative overflow-hidden",
+                                                isChildActive
+                                                    ? "bg-primary-50 dark:bg-primary-900/10 text-primary-600 dark:text-primary-400 shadow-sm"
+                                                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+                                            )}
+                                        >
+                                            {isChildActive && (
+                                                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-primary-600 rounded-r-full" />
+                                            )}
+                                            <ChildIcon className={clsx("w-5 h-5 min-w-[20px]", isChildActive && "fill-current opacity-20")} />
+                                            <span className={clsx("hidden md:block ml-3 font-medium text-sm transition-transform duration-200", isChildActive ? "translate-x-1" : "group-hover:translate-x-1")}>
+                                                {child.label}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        );
+                    }
+
                     const isActive = activeTab === item.id;
 
                     return (

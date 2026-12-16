@@ -22,7 +22,7 @@ export default function AddCustomerPage() {
         nic: "",
         loan_balance: 0,
         casior_id: 20,
-        candidate_id: 17, // Using valid candidate_id from database
+        candidate_id: 18, // Using valid candidate_id from database
         status_id: 1
     });
 
@@ -56,7 +56,7 @@ export default function AddCustomerPage() {
                 nic: "",
                 loan_balance: 0,
                 casior_id: 20,
-                candidate_id: 17,
+                candidate_id: 18,
                 status_id: 1
             });
         } catch (error) {
