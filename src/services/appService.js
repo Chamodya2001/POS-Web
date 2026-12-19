@@ -14,6 +14,8 @@ const API_ROUTES = {
         GET_BY_ID: (id) => `${API_BASE_URL}/api/candidates/get-by-id/${id}`,
         UPDATE: (id) => `${API_BASE_URL}/api/candidates/update-by-id/${id}`,
         DELETE: (id) => `${API_BASE_URL}/api/candidates/delete-by-id/${id}`,
+        UPLOAD_IMAGE: `${API_BASE_URL}/api/candidates/upload-image`,
+        CHANGE_PASSWORD: (id) => `${API_BASE_URL}/api/candidates/${id}/change-password`,
     },
     EMPLOYEES: {
         SAVE: `${API_BASE_URL}/api/casior/save`,
@@ -21,6 +23,7 @@ const API_ROUTES = {
         GET_BY_ID: (id) => `${API_BASE_URL}/api/casior/${id}`,
         UPDATE: (id) => `${API_BASE_URL}/api/casior/${id}`,
         DELETE: (id) => `${API_BASE_URL}/api/casior/${id}`,
+        CHANGE_PASSWORD: (id) => `${API_BASE_URL}/api/casior/${id}/change-password`,
       
     },
     CUSTOMERS: {
@@ -43,7 +46,7 @@ const API_ROUTES = {
         SAVE: `${API_BASE_URL}/api/item/save`,
         GET: (candidateId) => `${API_BASE_URL}/api/item/get/all/${candidateId}`,
         GET_BY_ID: (id) => `${API_BASE_URL}/api/item/${id}`,
-        UPDATE: (id) => `${API_BASE_URL}/api/item/update/${id}`,
+        UPDATE: (id) => `${API_BASE_URL}/api/item/${id}`,
         DELETE: (id) => `${API_BASE_URL}/api/item/${id}`,
         UPLOAD_IMAGE: `${API_BASE_URL}/api/item/upload-image`,
     },
@@ -80,7 +83,7 @@ const API_ROUTES = {
     },
     STATIC: {
         PRODUCT_IMAGE: (code) => `${API_BASE_URL}/static/images/products/${code}`,
-        CATEGORY_IMAGE: (code) => `${API_BASE_URL}/static/images/categories/${code}`,
+        CATEGORY_IMAGE: (code) => `${API_BASE_URL}/static/images/products/${code}`,
     },
 };
 
@@ -146,6 +149,43 @@ async function updateCandidate(id, data) {
     return APIHandler.handleResponse(response);
 }
 
+async function uploadCandidateImage(formData) {
+    let response = await fetch(API_ROUTES.CANDIDATES.UPLOAD_IMAGE, {
+        method: "POST",
+        body: formData,
+    });
+    let imageStorage = "profiles";
+    if (response.status === 404) {
+        response = await fetch(API_ROUTES.ITEMS.UPLOAD_IMAGE, {
+            method: "POST",
+            body: formData,
+        });
+        imageStorage = "products";
+    }
+
+    const result = await APIHandler.handleResponse(response);
+    if (result?.data?.image_code) {
+        return {
+            ...result,
+            data: {
+                ...result.data,
+                image_code: `${imageStorage}:${result.data.image_code}`,
+            },
+        };
+    }
+    return result;
+}
+
+async function changeCandidatePassword(id, data) {
+    const requestOptions = {
+        method: "POST",
+        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
+        body: JSON.stringify(data),
+    };
+    const response = await fetch(API_ROUTES.CANDIDATES.CHANGE_PASSWORD(id), requestOptions);
+    return APIHandler.handleResponse(response);
+}
+
 async function deleteCandidate(id) {
     const requestOptions = {
         method: "DELETE",
@@ -192,6 +232,16 @@ async function updateEmployee(id, data) {
         body: JSON.stringify(data),
     };
     const response = await fetch(API_ROUTES.EMPLOYEES.UPDATE(id), requestOptions);
+    return APIHandler.handleResponse(response);
+}
+
+async function changeEmployeePassword(id, data) {
+    const requestOptions = {
+        method: "POST",
+        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
+        body: JSON.stringify(data),
+    };
+    const response = await fetch(API_ROUTES.EMPLOYEES.CHANGE_PASSWORD(id), requestOptions);
     return APIHandler.handleResponse(response);
 }
 
@@ -620,6 +670,8 @@ export const API = {
     getAllCandidates,
     getCandidateById,
     updateCandidate,
+    uploadCandidateImage,
+    changeCandidatePassword,
     deleteCandidate,
 
     // Candidates ALIASES
@@ -634,6 +686,7 @@ export const API = {
     getAllEmployees,
     getEmployeeById,
     updateEmployee,
+    changeEmployeePassword,
     deleteEmployee,
 
     // Employees ALIASES
@@ -685,6 +738,19 @@ export const API = {
     deleteItem: deleteProduct,
     // uploadItemImage - same
     getProductImageUrl: (code) => API_ROUTES.STATIC.PRODUCT_IMAGE(code),
+    getCandidateImageUrl: (code) => {
+        const codeValue = String(code || "");
+        const separator = codeValue.indexOf(":");
+        const storage = separator >= 0 ? codeValue.slice(0, separator) : "products";
+        const filename = separator >= 0 ? codeValue.slice(separator + 1) : codeValue;
+        const imagePath = storage === "profiles"
+            ? `profiles/${filename}`
+            : `products/${filename}`;
+        return `${API_BASE_URL}/static/images/${imagePath
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/")}`;
+    },
 
     // Categories
     addCategory,
@@ -697,7 +763,7 @@ export const API = {
     getCategories: getAllCategories,
     saveCategory: addCategory,
     // deleteCategory - same
-    getCategoryImageUrl: (code) => API_ROUTES.STATIC.CATEGORY_IMAGE(code),
+    getCategoryImageUrl: (code) => API_ROUTES.STATIC.PRODUCT_IMAGE(code),
 
     // Orders
     saveOrder,

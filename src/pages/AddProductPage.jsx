@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Upload, Save, X, Info, Banknote, Package, Tag, Barcode, Layers, Image as ImageIcon, Plus } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
 import clsx from 'clsx';
@@ -16,8 +16,12 @@ export default function AddProductPage({ onBack }) {
     const { categories, measurements ,addProduct} = useProducts();
 
     const fileInputRef = useRef(null);
+    const barcodeInputRef = useRef(null);
 
     const [loading, setLoading] = useState(false);
+    const [suppliers, setSuppliers] = useState([]);
+    const [suppliersLoading, setSuppliersLoading] = useState(false);
+    const [supplierLoadError, setSupplierLoadError] = useState('');
     const [formData, setFormData] = useState({
         name: '',
         sinhala_name: '',
@@ -26,10 +30,11 @@ export default function AddProductPage({ onBack }) {
         price: '',
         cost: '',
         discount: '',
-        sku: '',
         barcode: '',
         stock: '',
         lowStockThreshold: '',
+        supplier_id: '',
+        received_date: '',
         category: '',
         status: 'active',
         image_code: '',
@@ -39,6 +44,43 @@ export default function AddProductPage({ onBack }) {
     });
 
     const [showCategoryModal, setShowCategoryModal] = useState(false);
+    const candidateId = user?.candidate_id || user?.id;
+
+    useEffect(() => {
+        let isActive = true;
+
+        const loadSuppliers = async () => {
+            if (!candidateId) return;
+            setSuppliersLoading(true);
+            setSupplierLoadError('');
+
+            try {
+                const response = await API.getSuppliers(candidateId);
+                if (!response?.success) {
+                    throw new Error(response?.message || 'Unable to load suppliers.');
+                }
+
+                if (isActive) {
+                    setSuppliers((response.data || []).map((supplier) => ({
+                        supplier_id: supplier.suplier_id || supplier.supplier_id || supplier.id,
+                        name: supplier.company_name || supplier.name || 'Unnamed supplier',
+                    })));
+                }
+            } catch (error) {
+                console.error('Failed to load suppliers for product setup:', error);
+                if (isActive) {
+                    setSupplierLoadError('Suppliers could not be loaded. You can add this later.');
+                }
+            } finally {
+                if (isActive) setSuppliersLoading(false);
+            }
+        };
+
+        loadSuppliers();
+        return () => {
+            isActive = false;
+        };
+    }, [candidateId]);
 
     // Derived values
     const netPrice = parseFloat(formData.price || 0) - parseFloat(formData.discount || 0);
@@ -60,16 +102,18 @@ export default function AddProductPage({ onBack }) {
             setLoading(true);
 
             const payload = {
-                candidate_id: user?.candidate_id || user?.id,
+                candidate_id: candidateId,
                 category_id: parseInt(formData.category),
                 item_name: formData.name,
                 sinhala_name: formData.sinhala_name,
-                short_code: formData.sku,
+                measurement_id: formData.measurement ? Number(formData.measurement) : undefined,
                 bar_code: formData.barcode,
                 sale_price: Number(formData.price),
                 stoke_price: Number(formData.cost),
                 current_quantity: Number(formData.stock || 0),
                 low_stock_alert: Number(formData.lowStockThreshold),
+                ...(formData.supplier_id ? { suplier_id: Number(formData.supplier_id) } : {}),
+                ...(formData.received_date ? { stoke_ubdate_date: formData.received_date } : {}),
                 // stoke_quantity: Number(formData.stock),
                 // current_quantity: Number(formData.stock),
                 discount: Number(formData.discount),
@@ -85,11 +129,6 @@ export default function AddProductPage({ onBack }) {
         } finally {
             setLoading(false);
         }
-    };
-
-    const generateSKU = () => {
-        const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-        setFormData(prev => ({ ...prev, sku: `SKU-${random}` }));
     };
 
     const handleClick = () => {
@@ -213,7 +252,7 @@ export default function AddProductPage({ onBack }) {
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Base Price (RS)</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Selling Price (RS)</label>
                                 <input
                                     type="number"
                                     name="price"
@@ -224,7 +263,7 @@ export default function AddProductPage({ onBack }) {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Cost Price (RS)</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Cost Price (RS, Optional)</label>
                                 <input
                                     type="number"
                                     name="cost"
@@ -279,34 +318,37 @@ export default function AddProductPage({ onBack }) {
                             <Package className="w-5 h-5 text-purple-500" /> Inventory Configuration
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">SKU</label>
+                            <div className="md:col-span-2">
+                                <label htmlFor="product-barcode" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Barcode</label>
                                 <div className="flex gap-2">
-                                    <input
-                                        name="sku"
-                                        value={formData.sku}
-                                        onChange={handleChange}
-                                        placeholder="Product SKU"
-                                        className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
-                                    />
-                                    <button onClick={generateSKU} className="px-3 text-slate-500 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 rounded-xl text-xs font-semibold">Generate</button>
+                                    <div className="relative min-w-0 flex-1">
+                                        <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                        <input
+                                            id="product-barcode"
+                                            ref={barcodeInputRef}
+                                            type="text"
+                                            name="barcode"
+                                            value={formData.barcode}
+                                            onChange={handleChange}
+                                            placeholder="Scan barcode or enter it manually"
+                                            autoComplete="off"
+                                            autoCapitalize="off"
+                                            spellCheck={false}
+                                            className="w-full min-w-0 pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => barcodeInputRef.current?.focus()}
+                                        className="px-4 py-2.5 text-primary-700 bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/20 dark:text-primary-300 dark:hover:bg-primary-900/40 rounded-xl text-sm font-semibold whitespace-nowrap"
+                                    >
+                                        Focus barcode
+                                    </button>
                                 </div>
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Focus this field, then scan with a USB or Bluetooth barcode scanner.</p>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Barcode / ISBN</label>
-                                <div className="relative">
-                                    <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                    <input
-                                        name="barcode"
-                                        value={formData.barcode}
-                                        onChange={handleChange}
-                                        placeholder="Scan or enter barcode"
-                                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
-                                    />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Opening Stock</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Initial Stock Quantity (Optional)</label>
                                 <input
                                     type="number"
                                     name="stock"
@@ -326,6 +368,35 @@ export default function AddProductPage({ onBack }) {
                                     value={formData.lowStockThreshold}
                                     onChange={handleChange}
                                     placeholder="5"
+                                    onWheel={(event) => event.currentTarget.blur()}
+                                    className="no-number-spinner w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="product-supplier" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Supplier (Optional)</label>
+                                <select
+                                    id="product-supplier"
+                                    name="supplier_id"
+                                    value={formData.supplier_id}
+                                    onChange={handleChange}
+                                    disabled={suppliersLoading}
+                                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white disabled:opacity-60"
+                                >
+                                    <option value="">{suppliersLoading ? 'Loading suppliers...' : 'No supplier selected'}</option>
+                                    {suppliers.map((supplier) => (
+                                        <option key={supplier.supplier_id} value={supplier.supplier_id}>{supplier.name}</option>
+                                    ))}
+                                </select>
+                                {supplierLoadError && <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{supplierLoadError}</p>}
+                            </div>
+                            <div>
+                                <label htmlFor="product-received-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Received Date (Optional)</label>
+                                <input
+                                    id="product-received-date"
+                                    type="date"
+                                    name="received_date"
+                                    value={formData.received_date}
+                                    onChange={handleChange}
                                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
                                 />
                             </div>

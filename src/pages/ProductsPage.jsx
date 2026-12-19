@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   X,
   Plus,
@@ -6,10 +6,12 @@ import {
   Filter,
   MoreVertical,
   Edit,
-  Trash2,
+  Archive,
+  Barcode,
 } from "lucide-react";
 import { useProducts } from "../context/ProductContext";
 import { useAuth } from "../context/AuthContext";
+import { API } from "../services/appService";
 import AddProductPage from "./AddProductPage";
 import clsx from "clsx";
 
@@ -31,8 +33,41 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [updatedProductData, setUpdatedProductData] = useState({});
   const [originalProductData, setOriginalProductData] = useState({});
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierLoadError, setSupplierLoadError] = useState("");
+  const [savingProduct, setSavingProduct] = useState(false);
   const fileInputRef = useRef(null);
+  const editBarcodeInputRef = useRef(null);
   const [editImagePreview, setEditImagePreview] = useState(null);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadSuppliers = async () => {
+      if (!user?.candidate_id) return;
+      try {
+        const response = await API.getSuppliers(user.candidate_id);
+        if (!response?.success) {
+          throw new Error(response?.message || "Unable to load suppliers.");
+        }
+        if (isActive) {
+          setSuppliers((response.data || []).map((supplier) => ({
+            supplier_id: supplier.suplier_id || supplier.supplier_id || supplier.id,
+            name: supplier.company_name || supplier.name || "Unnamed supplier",
+          })));
+          setSupplierLoadError("");
+        }
+      } catch (error) {
+        console.error("Failed to load suppliers for product editing:", error);
+        if (isActive) setSupplierLoadError("Supplier list could not be loaded.");
+      }
+    };
+
+    loadSuppliers();
+    return () => {
+      isActive = false;
+    };
+  }, [user?.candidate_id]);
 
   const handleUpdate = (e) => {
     const { name, value } = e.target;
@@ -47,6 +82,44 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
     setIsEditProduct(true);
   };
 
+  const handleSaveProduct = async (event) => {
+    event.preventDefault();
+    if (savingProduct) return;
+    const dataToSend = { ...originalProductData, ...updatedProductData };
+    const stockReceipt = {
+      quantity: dataToSend.stock_add_quantity,
+      supplierId: dataToSend.suplier_id,
+      unitPrice: dataToSend.cost,
+      receivedDate: dataToSend.stoke_ubdate_date,
+    };
+    delete dataToSend.stock_add_quantity;
+
+    try {
+      setSavingProduct(true);
+      await updateProduct(selectedProduct, dataToSend, stockReceipt);
+      setIsEditProduct(false);
+      setUpdatedProductData({});
+      setOriginalProductData({});
+    } catch (error) {
+      alert(error.message || "Failed to update product and stock.");
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleArchiveProduct = async (product) => {
+    const confirmed = window.confirm(
+      `Archive "${product.name}"? It will be hidden from sales and product lists, but its stock history will be kept.`
+    );
+    if (!confirmed) return;
+
+    try {
+      await deleteProduct(product.id);
+    } catch (error) {
+      alert(error.message || "Failed to archive product.");
+    }
+  };
+
   if (isAdding) {
     return <AddProductPage onBack={() => setIsAdding(false)} />;
   }
@@ -54,7 +127,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
   const filteredProducts = products.filter((product) => {
     const matchesSearch =
       (product.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (product.sku || '').toLowerCase().includes(searchQuery.toLowerCase());
+      (product.bar_code || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory =
       filterCategory === "all" || product.category === filterCategory;
     return matchesSearch && matchesCategory;
@@ -96,7 +169,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Search products by name or SKU..."
+            placeholder="Search products by name or barcode..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
@@ -135,13 +208,16 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                   Category
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  SKU
+                  Barcode
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Stock
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  Price
+                  Selling Price
+                </th>
+                <th className="px-6 py-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Cost Price
                 </th>
                 <th className="px-6 py-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   Status
@@ -184,11 +260,11 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                   </td>
                   <td className="px-6 py-4">
                     <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 capitalize">
-                      {product.category || "Uncategorized"}
+                      {categories.find((category) => category.id === product.category)?.name || "Uncategorized"}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400 font-mono">
-                    {product.sku || "-"}
+                    {product.bar_code || "-"}
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
@@ -211,7 +287,10 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                     </div>
                   </td>
                   <td className="px-6 py-4 text-sm font-bold text-slate-800 dark:text-white">
-                    RS {parseFloat(product.price).toFixed(2)}
+                    RS {Number(product.price ?? 0).toFixed(2)}
+                  </td>
+                  <td className="px-6 py-4 text-sm font-medium text-slate-600 dark:text-slate-300">
+                    RS {Number(product.cost ?? 0).toFixed(2)}
                   </td>
                   <td className="px-6 py-4">
                     <span
@@ -235,10 +314,12 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                       </button>
                       {user?.role !== "admin" && (
                         <button
-                          onClick={() => deleteProduct(product.id)}
+                          onClick={() => handleArchiveProduct(product)}
+                          title="Archive product"
+                          aria-label={`Archive ${product.name}`}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Archive className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -248,7 +329,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
               {filteredProducts.length === 0 && (
                 <tr>
                   <td
-                    colSpan="7"
+                    colSpan="8"
                     className="px-6 py-12 text-center text-slate-500 dark:text-slate-400"
                   >
                     No products found matching your search.
@@ -287,10 +368,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                 </button>
               </div>
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setIsEditProduct(false);
-                }}
+                onSubmit={handleSaveProduct}
                 className="space-y-6"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -401,7 +479,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-                      STORE PRICE
+                      SELLING PRICE (RS)
                     </label>
                     <input
                       type="number"
@@ -418,7 +496,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-                      SALE PRICE
+                      COST PRICE (RS)
                     </label>
                     <input
                       type="number"
@@ -444,21 +522,6 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                           : originalProductData.discount || ""
                       }
                       name="discount"
-                      onChange={handleUpdate}
-                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
-                      SKU
-                    </label>
-                    <input
-                      value={
-                        updatedProductData.sku !== undefined
-                          ? updatedProductData.sku
-                          : originalProductData.sku || ""
-                      }
-                      name="sku"
                       onChange={handleUpdate}
                       className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
                     />
@@ -506,24 +569,44 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                       }
                       name="low_stock_alert"
                       onChange={handleUpdate}
-                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
+                      onWheel={(event) => event.currentTarget.blur()}
+                      className="no-number-spinner w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+                    <label htmlFor="edit-product-barcode" className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
                       BARCODE
                     </label>
-                    <input
-                      value={
-                        updatedProductData.bar_code !== undefined
-                          ? updatedProductData.bar_code
-                          : originalProductData.bar_code || ""
-                      }
-                      name="bar_code"
-                      onChange={handleUpdate}
-                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
-                    />
+                    <div className="flex gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                          id="edit-product-barcode"
+                          ref={editBarcodeInputRef}
+                          type="text"
+                          value={
+                            updatedProductData.bar_code !== undefined
+                              ? updatedProductData.bar_code
+                              : originalProductData.bar_code || ""
+                          }
+                          name="bar_code"
+                          onChange={handleUpdate}
+                          autoComplete="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          placeholder="Scan or enter barcode"
+                          className="w-full min-w-0 pl-10 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => editBarcodeInputRef.current?.focus()}
+                        className="px-3 py-2 text-primary-700 bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/20 dark:text-primary-300 dark:hover:bg-primary-900/40 rounded-xl text-xs font-semibold whitespace-nowrap"
+                      >
+                        Focus
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
@@ -551,6 +634,64 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                       ))}
                     </select>
                   </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+                      SUPPLIER (OPTIONAL)
+                    </label>
+                    <select
+                      value={
+                        updatedProductData.suplier_id !== undefined
+                          ? String(updatedProductData.suplier_id || "")
+                          : String(originalProductData.suplier_id || "")
+                      }
+                      name="suplier_id"
+                      onChange={handleUpdate}
+                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
+                    >
+                      <option value="">No supplier</option>
+                      {suppliers.map((supplier) => (
+                        <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                          {supplier.name}
+                        </option>
+                      ))}
+                    </select>
+                    {supplierLoadError && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        {supplierLoadError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+                      STOCK RECEIVED DATE (OPTIONAL)
+                    </label>
+                    <input
+                      type="date"
+                      value={
+                        updatedProductData.stoke_ubdate_date !== undefined
+                          ? updatedProductData.stoke_ubdate_date || ""
+                          : originalProductData.stoke_ubdate_date || ""
+                      }
+                      name="stoke_ubdate_date"
+                      onChange={handleUpdate}
+                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">
+                      ADD STOCK QUANTITY (OPTIONAL)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={updatedProductData.stock_add_quantity || ""}
+                      name="stock_add_quantity"
+                      onChange={handleUpdate}
+                      placeholder="Leave blank to keep current stock"
+                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white shadow-sm"
+                    />
+                  </div>
                   <div className="flex gap-4 pt-4 md:col-span-2">
                     <button
                       type="button"
@@ -561,20 +702,10 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                     </button>
                     <button
                       type="submit"
-                      onClick={() => {
-                        // Only send changed fields merged with original data
-                        const dataToSend = {
-                          ...originalProductData,
-                          ...updatedProductData,
-                        };
-                        updateProduct(selectedProduct, dataToSend);
-                        setIsEditProduct(false);
-                        setUpdatedProductData({});
-                        setOriginalProductData({});
-                      }}
+                      disabled={savingProduct}
                       className="flex-1 px-6 py-3.5 bg-primary-600 text-white rounded-xl font-bold shadow-lg shadow-primary-500/20 hover:bg-primary-700 transition-all active:scale-95"
                     >
-                      Save Changes
+                      {savingProduct ? "Saving..." : "Save Changes"}
                     </button>
                   </div>
                 </div>

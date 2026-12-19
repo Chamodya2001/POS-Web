@@ -55,7 +55,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                 setStocks(data.data.map(item => ({
                     id: item.item_id,
                     name: item.item_name,
-                    sku: item.short_code || '-',
+                    barcode: item.bar_code || '',
                     currentStock: item.current_quantity || 0,
                     lowStockAlert: item.low_stock_alert || 5,
                     buyingPrice: item.stoke_price || 0,
@@ -87,7 +87,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
 
     const filteredStocks = stocks.filter(s =>
         (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (s.sku || '').toLowerCase().includes(searchTerm.toLowerCase())
+        (s.barcode || '').toLowerCase().includes(searchTerm.toLowerCase())
     ).sort((a, b) => {
         const aStock = a.currentStock || 0;
         const bStock = b.currentStock || 0;
@@ -167,7 +167,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                             type="text"
-                            placeholder="Search by product name or SKU..."
+                            placeholder="Search by product name or barcode..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-12 pr-4 py-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-primary-500/10 transition-all dark:text-white"
@@ -190,7 +190,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                         <thead>
                             <tr className="bg-slate-50/50 dark:bg-slate-800/30 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                                 <th className="px-8 py-5">{t('Product Details')}</th>
-                                <th className="px-8 py-5">SKU</th>
+                                <th className="px-8 py-5">Barcode</th>
                                 <th className="px-8 py-5">{t('Latest Supplier')}</th>
                                 <th className="px-8 py-5">{t('Inventory')}</th>
                                 <th className="px-8 py-5 text-right">{t('Actions')}</th>
@@ -221,7 +221,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                                     </td>
                                     <td className="px-8 py-5">
                                         <span className="text-sm font-mono text-slate-500 bg-slate-50 dark:bg-slate-800/50 px-2 py-1 rounded-lg border border-slate-100 dark:border-slate-700">
-                                            {item.sku}
+                                            {item.barcode || '-'}
                                         </span>
                                     </td>
                                     <td className="px-8 py-5">

@@ -24,6 +24,9 @@ export const AuthProvider = ({ children }) => {
                     localStorage.removeItem('pos_user');
                     setUser(null);
                 } else {
+                    if (parsedUser.image_code) {
+                        parsedUser.avatar = API.getCandidateImageUrl(parsedUser.image_code);
+                    }
                     setUser(parsedUser);
                 }
             } catch {
@@ -61,7 +64,9 @@ export const AuthProvider = ({ children }) => {
                     name: data.data.user.first_name
                         ? (data.data.user.first_name + ' ' + (data.data.user.last_name || ''))
                         : (data.data.user.email.split('@')[0]),
-                    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=100'
+                    avatar: data.data.user.image_code
+                        ? API.getCandidateImageUrl(data.data.user.image_code)
+                        : null,
                 };
 
                
@@ -83,10 +88,20 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('pos_user');
     };
 
+    const updateUser = (updates) => {
+        setUser((currentUser) => {
+            if (!currentUser) return currentUser;
+            const updatedUser = { ...currentUser, ...updates };
+            localStorage.setItem('pos_user', JSON.stringify(updatedUser));
+            return updatedUser;
+        });
+    };
+
     const value = {
         user,
         login,
         logout,
+        updateUser,
         loading
     };
 

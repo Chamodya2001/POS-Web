@@ -50,6 +50,16 @@ const paymentLabel = (method) => {
   return labels[method] || method || 'Other';
 };
 
+const readShowStockAlerts = (user) => {
+  const accountId = user?.casior_id || user?.candidate_id || 'guest';
+  try {
+    const preferences = JSON.parse(localStorage.getItem(`pos_settings:${accountId}`) || '{}');
+    return preferences.showStockAlerts !== false;
+  } catch {
+    return true;
+  }
+};
+
 const StatCard = ({ title, value, detail, icon: Icon, tone }) => (
   <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <div className="flex items-start justify-between gap-3">
@@ -83,6 +93,7 @@ const Dashboard = ({ onNavigate }) => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [selectedDate, setSelectedDate] = useState(() => localDateValue(new Date()));
+  const [showStockAlerts] = useState(() => readShowStockAlerts(user));
 
   const items = candidateAllData?.items || EMPTY_ARRAY;
   const customers = candidateAllData?.customers || EMPTY_ARRAY;
@@ -408,42 +419,44 @@ const Dashboard = ({ onNavigate }) => {
           </div>
         </Section>
 
-        <Section
-          title={t('Stock alerts')}
-          subtitle={`${outOfStockCount} ${t('out of stock')} · ${stockAlerts.length} ${t('alerts shown')}`}
-          action={onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('stock')}
-              className="text-sm font-semibold text-primary-600 hover:text-primary-700"
-            >
-              {t('Manage')}
-            </button>
-          )}
-        >
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {stockAlerts.length ? stockAlerts.map((item) => {
-              const quantity = Number(item.current_quantity || 0);
-              const isOut = quantity <= 0;
-              return (
-                <div key={item.item_id} className="flex items-center gap-3 px-5 py-3">
-                  <span className={`rounded-lg p-2 ${isOut ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300'}`}>
-                    <AlertTriangle className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{item.item_name}</p>
-                    <p className="text-xs text-slate-500">{isOut ? t('Out of stock') : t('Low stock')}</p>
-                  </div>
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    {quantity.toLocaleString()} / {Number(item.low_stock_alert || 0).toLocaleString()}
-                  </span>
-                </div>
-              );
-            }) : (
-              <p className="py-12 text-center text-sm text-slate-500">{t('No stock alerts. Inventory looks good.')}</p>
+        {showStockAlerts && (
+          <Section
+            title={t('Stock alerts')}
+            subtitle={`${outOfStockCount} ${t('out of stock')} · ${stockAlerts.length} ${t('alerts shown')}`}
+            action={onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('stock')}
+                className="text-sm font-semibold text-primary-600 hover:text-primary-700"
+              >
+                {t('Manage')}
+              </button>
             )}
-          </div>
-        </Section>
+          >
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {stockAlerts.length ? stockAlerts.map((item) => {
+                const quantity = Number(item.current_quantity || 0);
+                const isOut = quantity <= 0;
+                return (
+                  <div key={item.item_id} className="flex items-center gap-3 px-5 py-3">
+                    <span className={`rounded-lg p-2 ${isOut ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+                      <AlertTriangle className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{item.item_name}</p>
+                      <p className="text-xs text-slate-500">{isOut ? t('Out of stock') : t('Low stock')}</p>
+                    </div>
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {quantity.toLocaleString()} / {Number(item.low_stock_alert || 0).toLocaleString()}
+                    </span>
+                  </div>
+                );
+              }) : (
+                <p className="py-12 text-center text-sm text-slate-500">{t('No stock alerts. Inventory looks good.')}</p>
+              )}
+            </div>
+          </Section>
+        )}
       </div>
 
       <Section

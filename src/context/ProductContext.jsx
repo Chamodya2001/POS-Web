@@ -6,18 +6,23 @@ import { useAuth } from "./AuthContext";
 const ProductContext = createContext(null);
 export const useProducts = () => useContext(ProductContext);
 
-// Helper function to create URL-friendly slugs
-const slugify = (text) =>
-  text
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, "and")
-    .replace(/\s+/g, "-");
+const mapCategory = (category) => ({
+  id: String(category.category_id),
+  originalId: category.category_id,
+  name: category.category_name,
+  description: category.discription || "",
+  imageCode: category.image_code || "",
+  image: category.image_code
+    ? API.getCategoryImageUrl(category.image_code)
+    : null,
+  candidate_id: category.candidate_id,
+  count: 0,
+});
 
 export const ProductProvider = ({ children }) => {
   const { user } = useAuth();
 
-  // Extract candidate_id from user. Try plural variants if needed, or 'id' as fallback
+  // Use the signed-in candidate ID for candidate-scoped API requests.
   const candidate_id = user?.candidate_id || user?.id;
 
   
@@ -65,15 +70,10 @@ export const ProductProvider = ({ children }) => {
         // Map categories
         const mappedCategories = [
           { id: "all", name: "All Items", count: 0 },
-          ...(data.categories || []).map(cat => ({
-            id: slugify(cat.category_name),
-            name: cat.category_name,
-            count: 0,
-            originalId: cat.category_id,
-          }))
+          ...(data.categories || []).map(mapCategory)
         ];
 
-        // Create a mapping from category_id → slug
+        // Map database category IDs to their UI IDs.
         const categoryMap = {};
         mappedCategories.forEach(cat => {
           console.log("Mapping category:", cat.originalId, "to", cat.id);
@@ -81,7 +81,9 @@ export const ProductProvider = ({ children }) => {
         });
 
         // Map products
-        const mappedProducts = (data.items || []).map(item => ({
+        const mappedProducts = (data.items || [])
+          .filter((item) => item.status_id !== 0)
+          .map(item => ({
           id: String(item.item_id),
           name: item.item_name,
           sinhala_name: item.sinhala_name,
@@ -89,7 +91,6 @@ export const ProductProvider = ({ children }) => {
           price: item.sale_price,
           cost: item.stoke_price,
           stock: item.current_quantity,
-          sku: item.bar_code || "",
           status: item.current_quantity > 0 ? "active" : "out_of_stock",
           image: item.image_code
             ? API.getProductImageUrl(item.image_code)
@@ -102,6 +103,8 @@ export const ProductProvider = ({ children }) => {
           measurement_id: item.measurement_id,
           stoke_price: item.stoke_price,
           stoke_ubdate_date: item.stoke_ubdate_date,
+          suplier_id: item.suplier_id ?? null,
+          latest_supplier: item.latest_supplier || "",
           low_stock_alert: item.low_stock_alert,
           description: item.description,
         }));
@@ -174,10 +177,28 @@ export const ProductProvider = ({ children }) => {
       category_id: category_id ? Number(category_id) : undefined,
       item_name: merged.name || merged.item_name,
       description: merged.description,
-      measurement_id: merged.measurement_id,
-      bar_code: merged.bar_code || merged.sku,
+      bar_code: merged.bar_code,
       sale_price: Number(merged.price ?? merged.sale_price ?? 0),
       stoke_price: Number(merged.cost ?? merged.stoke_price ?? 0),
+      ...(merged.measurement_id !== undefined
+        ? {
+            measurement_id:
+              merged.measurement_id === "" || merged.measurement_id === null
+                ? null
+                : Number(merged.measurement_id),
+          }
+        : {}),
+      ...(merged.stoke_ubdate_date !== undefined
+        ? { stoke_ubdate_date: merged.stoke_ubdate_date || null }
+        : {}),
+      ...(merged.suplier_id !== undefined
+        ? {
+            suplier_id:
+              merged.suplier_id === "" || merged.suplier_id === null
+                ? null
+                : Number(merged.suplier_id),
+          }
+        : {}),
       low_stock_alert: Number(merged.low_stock_alert ?? 0),
       discount: Number(merged.discount ?? 0),
       image_code: merged.image_code,
@@ -186,13 +207,38 @@ export const ProductProvider = ({ children }) => {
     };
   };
 
-  const updateProduct = async (id, updates) => {
+  const updateProduct = async (id, updates, stockReceipt = {}) => {
     try {
       const original = products.find((p) => p.id === id) || {};
       const payload = buildBackendPayload(updates, original);
-      await API.updateProduct(id, payload);
-      // Update local normalized state with merged values
-      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+      const response = await API.updateProduct(id, payload);
+      if (!response?.success) {
+        throw new Error(response?.message || "Failed to update product");
+      }
+
+      const quantity = Number(stockReceipt.quantity || 0);
+      if (quantity > 0) {
+        const stockResponse = await API.addStock({
+          candidate_id,
+          item_id: Number(id),
+          casior_id: user?.casior_id || null,
+          suplier_id: stockReceipt.supplierId
+            ? Number(stockReceipt.supplierId)
+            : null,
+          movement_type: "in",
+          quantity,
+          unit_price: Number(stockReceipt.unitPrice || 0),
+          received_date: stockReceipt.receivedDate || undefined,
+          note: "Initial stock received while editing product",
+        });
+        if (!stockResponse?.success) {
+          throw new Error(
+            stockResponse?.message || "Product updated, but stock could not be added."
+          );
+        }
+      }
+
+      await fetchData();
     } catch (err) {
       console.error("Failed to update product:", err);
       throw err;
@@ -203,35 +249,35 @@ export const ProductProvider = ({ children }) => {
     try {
       const response = await API.deleteProduct(id);
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to delete product");
+        throw new Error(response?.message || "Failed to archive product");
       }
-      setProducts(prev => prev.filter(p => p.id !== id));
+      await fetchData();
     } catch (err) {     
-       console.error("Failed to delete product:", err);
+       console.error("Failed to archive product:", err);
        throw err;
     }
   };
 
   const addCategory = async (categoryData) => {
     try {
-      const res = await API.saveCategory(categoryData);
-      if (res) {
-        // Refresh full data to get updated categories
-        const fullData = await API.getCandidateFullData(candidate_id);
-        if (fullData?.data?.categories) {
-          const mappedCategories = [
-            { id: "all", name: "All Items", count: 0 },
-            ...fullData.data.categories.map(cat => ({
-              id: slugify(cat.category_name),
-              name: cat.category_name,
-              count: 0,
-              originalId: cat.category_id,
-            }))
-          ];
-          setCategories(mappedCategories);
-        }
-        return res;
+      if (!candidate_id) {
+        throw new Error("No candidate account is associated with the signed-in user.");
       }
+
+      const response = await API.saveCategory({
+        ...categoryData,
+        candidate_id,
+      });
+      if (!response?.success || !response.data?.category_id) {
+        throw new Error(response?.message || "Category creation failed.");
+      }
+
+      const category = mapCategory(response.data);
+      setCategories((prev) => [
+        ...prev.filter((item) => item.id !== category.id),
+        category,
+      ]);
+      return category;
     } catch (err) {
       console.error("Failed to add category:", err);
       throw err;
@@ -240,8 +286,9 @@ export const ProductProvider = ({ children }) => {
 
   const deleteCategory = async (id) => {
     try {
-      await API.deleteCategory(id);
-      setCategories(prev => prev.filter(c => c.originalId !== id));
+      const categoryId = categories.find((category) => String(category.id) === String(id))?.originalId ?? id;
+      await API.deleteCategory(categoryId);
+      setCategories(prev => prev.filter(c => String(c.originalId) !== String(categoryId)));
     } catch (err) {
       console.error("Failed to delete category:", err);
       throw err;
@@ -250,7 +297,7 @@ export const ProductProvider = ({ children }) => {
 
   const uploadCategoryImage = async (formData) => {
     try {
-      return await API.uploadItemImage(formData); // Using item image upload for categories as per AppService
+      return await API.uploadItemImage(formData);
     } catch (err) {
       console.error("Failed to upload category image:", err);
       throw err;

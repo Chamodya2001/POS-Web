@@ -124,7 +124,7 @@ const translations = {
         'Latest Supplier': 'අවසන් සැපයුම්කරු',
         Inventory: 'තොගය',
         Actions: 'ක්‍රියා',
-        'Search by product name or SKU...': 'භාණ්ඩ නම හෝ SKU මගින් සොයන්න...',
+        'Search by product name or barcode...': 'භාණ්ඩ නම හෝ බාර්කෝඩ් මගින් සොයන්න...',
         'No inventory items found.': 'තොග භාණ්ඩ හමු නොවීය.',
         'Stock In': 'තොග එක් කිරීම',
         'Stock Out': 'තොග අඩු කිරීම',

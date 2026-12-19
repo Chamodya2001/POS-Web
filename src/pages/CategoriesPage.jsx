@@ -86,13 +86,13 @@ export default function CategoriesPage({ onViewItems }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                     {filteredCategories.map(category => (
                         <div key={category.id} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-3xl shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
-                            <div className="absolute -right-2 -top-2 opacity-10 scale-150 rotate-12 group-hover:scale-125 transition-transform duration-500 text-primary-600/20">
-                                {category.image ? <span className="text-4xl font-bold">{category.image.split('.')[0]}</span> : <Layers className="w-24 h-24" />}
-                            </div>
-
                             <div className="flex justify-between items-start mb-4">
-                                <div className="p-3 bg-primary-50 dark:bg-primary-900/10 text-primary-600 rounded-2xl border border-primary-100 dark:border-primary-800">
-                                    <Tag className="w-5 h-5" />
+                                <div className="w-12 h-12 bg-primary-50 dark:bg-primary-900/10 text-primary-600 rounded-2xl border border-primary-100 dark:border-primary-800 flex items-center justify-center overflow-hidden">
+                                    {category.image ? (
+                                        <img src={category.image} alt={category.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <Tag className="w-5 h-5" />
+                                    )}
                                 </div>
                                 {user?.role !== 'admin' && (
                                     <button
@@ -108,7 +108,7 @@ export default function CategoriesPage({ onViewItems }) {
                             <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 line-clamp-2">{category.description || 'No description'}</p>
 
                             <div className="mt-4 flex items-center gap-2">
-                                <span className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-[10px] font-bold text-slate-500 uppercase">IMG: {category.image || 'N/A'}</span>
+                                <span className="px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-[10px] font-bold text-slate-500 uppercase">IMG: {category.imageCode || 'N/A'}</span>
                                 <span className="px-2 py-1 bg-primary-50 dark:bg-primary-900/10 rounded text-[10px] font-bold text-primary-600 uppercase">CID: {category.candidate_id}</span>
                             </div>
 
@@ -150,8 +150,12 @@ export default function CategoriesPage({ onViewItems }) {
                                 <tr key={category.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all">
                                     <td className="px-8 py-5">
                                         <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-lg group-hover:bg-primary-50 group-hover:text-primary-600 transition-colors">
-                                                <Tag className="w-4 h-4" />
+                                            <div className="w-9 h-9 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-lg group-hover:bg-primary-50 group-hover:text-primary-600 transition-colors flex items-center justify-center overflow-hidden">
+                                                {category.image ? (
+                                                    <img src={category.image} alt={category.name} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <Tag className="w-4 h-4" />
+                                                )}
                                             </div>
                                             <span className="font-bold text-slate-800 dark:text-white uppercase tracking-tight">{category.name}</span>
                                         </div>
@@ -163,7 +167,7 @@ export default function CategoriesPage({ onViewItems }) {
                                     </td>
                                     <td className="px-8 py-5">
                                         <span className="text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
-                                            {category.image || 'none'}
+                                            {category.imageCode || 'none'}
                                         </span>
                                     </td>
                                     <td className="px-8 py-5">

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Tag, Plus, X, Image as ImageIcon } from 'lucide-react';
 import { useProducts } from '../../context/ProductContext';
+import { API } from '../../services/appService';
 
 const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
     const { addCategory, uploadCategoryImage } = useProducts();
@@ -11,7 +12,6 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
         category_name: '',
         discription: '',
         image_code: '',
-        candidate_id: '',
         status_id: 1
     });
 
@@ -24,9 +24,11 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
             const data = new FormData();
             data.append('image', file);
 
-            const response = await uploadCategoryImage(data);
-            if (response.success) {
-                setFormData(prev => ({ ...prev, image_code: response.data.image_code }));
+            const imageCode = await uploadCategoryImage(data);
+            if (imageCode) {
+                setFormData(prev => ({ ...prev, image_code: imageCode }));
+            } else {
+                throw new Error("Image upload failed.");
             }
         } catch (error) {
             alert("Upload failed: " + error.message);
@@ -45,7 +47,6 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
                     category_name: '',
                     discription: '',
                     image_code: '',
-                    candidate_id: '',
                     status_id: 1
                 });
                 onClose();
@@ -106,6 +107,13 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
                                     </span>
                                     <ImageIcon className="w-4 h-4 text-slate-400" />
                                 </div>
+                                {formData.image_code && (
+                                    <img
+                                        src={API.getCategoryImageUrl(formData.image_code)}
+                                        alt="Category preview"
+                                        className="mt-2 h-20 w-20 rounded-xl border border-slate-200 object-cover"
+                                    />
+                                )}
                             </div>
                             <div className="space-y-2 md:col-span-2">
                                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Description</label>
@@ -115,15 +123,6 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
                                     placeholder="Describe this category..."
                                     rows={3}
                                     className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-4 focus:ring-primary-500/10 outline-none transition-all dark:text-white resize-none"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Candidate ID</label>
-                                <input
-                                    type="number"
-                                    value={formData.candidate_id}
-                                    onChange={(e) => setFormData({ ...formData, candidate_id: parseInt(e.target.value) })}
-                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-4 focus:ring-primary-500/10 outline-none transition-all dark:text-white"
                                 />
                             </div>
                             <div className="space-y-2">

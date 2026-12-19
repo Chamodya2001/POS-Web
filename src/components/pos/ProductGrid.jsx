@@ -21,8 +21,7 @@ const ProductGrid = () => {
         const matchesCategory = activeCategory === 'all' || product.category === activeCategory;
         const matchesSearch = 
             (product.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (product.bar_code || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (product.sku || '').toLowerCase().includes(searchQuery.toLowerCase());
+            (product.bar_code || '').toLowerCase().includes(searchQuery.toLowerCase());
         return matchesCategory && matchesSearch;
     }).sort((a, b) => {
         const aStock = a.stock || 0;
@@ -40,8 +39,7 @@ const ProductGrid = () => {
         if (e.key === 'Enter' && searchQuery.trim() !== '') {
             // If there's an exact barcode match, prioritize it
             const exactBarcodeMatch = products.find(p =>
-                (p.bar_code && p.bar_code.toLowerCase() === searchQuery.toLowerCase()) ||
-                (p.sku && p.sku.toLowerCase() === searchQuery.toLowerCase())
+                p.bar_code && p.bar_code.toLowerCase() === searchQuery.toLowerCase()
             );
 
             if (exactBarcodeMatch && exactBarcodeMatch.stock > 0) {

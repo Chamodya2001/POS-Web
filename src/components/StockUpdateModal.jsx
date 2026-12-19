@@ -111,7 +111,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                         </div>
                         <div>
                             <h2 className="text-2xl font-bold">Update Stock Level</h2>
-                            <p className="text-primary-100 text-sm">{item.name} • {item.sku}</p>
+                            <p className="text-primary-100 text-sm">{item.name} • {item.barcode || 'No barcode'}</p>
                         </div>
                     </div>
                 </div>

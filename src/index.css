@@ -42,6 +42,17 @@
   }
 }
 
+.no-number-spinner::-webkit-inner-spin-button,
+.no-number-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.no-number-spinner {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
 .glass-effect {
   @apply bg-white/80 backdrop-blur-md border-b border-white/20;
 }
