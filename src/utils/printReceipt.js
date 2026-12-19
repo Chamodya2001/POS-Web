@@ -5,9 +5,17 @@ export const generateReceiptHtml = (orderData) => {
         orderId = 'N/A',
         items = [],
         orderTotal = 0,
+        subtotalAmount = orderTotal,
+        itemDiscountAmount = 0,
+        discountType = 'none',
+        discountValue = 0,
+        discountAmount = 0,
         previousBalance = 0,
         grandTotal = 0,
         cashPaidAmount = 0,
+        cashReceived = cashPaidAmount,
+        changeDue = 0,
+        remainingBalance = Math.max(grandTotal - cashPaidAmount, 0),
         paymentMethod = 'cash',
         user = null,
         customer = null,
@@ -15,21 +23,18 @@ export const generateReceiptHtml = (orderData) => {
         time = new Date().toLocaleTimeString('en-US', { hour12: true })
     } = orderData;
 
-    const itemCount = items.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0);
-
-    let amountReceived = 0;
-    if (paymentMethod === 'cash' || paymentMethod === 'partial_cash') {
-        amountReceived = parseFloat(cashPaidAmount || 0);
-    } else if (paymentMethod === 'card') {
-        amountReceived = parseFloat(grandTotal || 0);
-    } else if (paymentMethod === 'loan') {
-        amountReceived = 0;
-    } else {
-        amountReceived = parseFloat(orderTotal || 0);
-    }
-
-    const changeDue = (paymentMethod === 'cash' && amountReceived > grandTotal) ? (amountReceived - grandTotal) : 0;
-    const remainingBalance = (grandTotal - amountReceived > 0.01) ? (grandTotal - amountReceived) : 0;
+    const itemCount = items.reduce((sum, item) => sum + (parseFloat(item.quantity) || 0), 0);
+    const amountPaid = parseFloat(cashPaidAmount || 0);
+    const amountReceived = paymentMethod === 'cash' || paymentMethod === 'partial_cash'
+        ? parseFloat(cashReceived || 0)
+        : amountPaid;
+    const actualChange = parseFloat(changeDue || 0)
+        || ((paymentMethod === 'cash' && amountReceived > grandTotal) ? amountReceived - grandTotal : 0);
+    const unpaidAmount = parseFloat(remainingBalance)
+        || Math.max(parseFloat(grandTotal || 0) - amountPaid, 0);
+    const discountLabel = discountType === 'percentage'
+        ? `Order discount (${parseFloat(discountValue || 0)}%)`
+        : 'Order discount';
 
     return `
         <html>
@@ -183,16 +188,23 @@ export const generateReceiptHtml = (orderData) => {
                             </tr>
                         </thead>
                         <tbody>
-                            ${items.map(item => `
+                            ${items.map(item => {
+                                const quantity = parseFloat(item.quantity) || 0;
+                                const unitPrice = parseFloat(item.price) || 0;
+                                const unitDiscount = parseFloat(item.discount) || 0;
+                                const lineTotal = Math.max(unitPrice - unitDiscount, 0) * quantity;
+                                return `
                                 <tr>
                                     <td>
                                         <span class="item-name">${item.sinhala_name || item.item_name || item.name}</span>
-                                        <span class="item-meta">RS ${parseFloat(item.price || 0).toFixed(2)} /unit</span>
+                                        <span class="item-meta">RS ${unitPrice.toFixed(2)} /unit</span>
+                                        ${unitDiscount > 0 ? `<span class="item-meta">Discount RS ${unitDiscount.toFixed(2)} /unit</span>` : ''}
                                     </td>
-                                    <td class="text-center bold" style="font-size: 13px;">${item.quantity}</td>
-                                    <td class="text-right bold" style="font-size: 12px;">${(parseFloat(item.price || 0) * (parseInt(item.quantity) || 0)).toFixed(2)}</td>
+                                    <td class="text-center bold" style="font-size: 13px;">${quantity}</td>
+                                    <td class="text-right bold" style="font-size: 12px;">${lineTotal.toFixed(2)}</td>
                                 </tr>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </tbody>
                     </table>
 
@@ -202,12 +214,24 @@ export const generateReceiptHtml = (orderData) => {
                             <td class="amount">${itemCount}</td>
                         </tr>
                         <tr>
-                            <td class="label">Net Subtotal:</td>
-                            <td class="amount">RS ${parseFloat(orderTotal || 0).toFixed(2)}</td>
+                            <td class="label">Subtotal:</td>
+                            <td class="amount">RS ${parseFloat(subtotalAmount || 0).toFixed(2)}</td>
                         </tr>
+                        ${parseFloat(itemDiscountAmount || 0) > 0 ? `
+                        <tr>
+                            <td class="label">Product discounts:</td>
+                            <td class="amount">- RS ${parseFloat(itemDiscountAmount || 0).toFixed(2)}</td>
+                        </tr>
+                        ` : ''}
+                        ${parseFloat(discountAmount || 0) > 0 ? `
+                        <tr>
+                            <td class="label">${discountLabel}:</td>
+                            <td class="amount">- RS ${parseFloat(discountAmount || 0).toFixed(2)}</td>
+                        </tr>
+                        ` : ''}
                         ${parseFloat(previousBalance || 0) > 0.01 ? `
                         <tr>
-                            <td class="label">Previous Balance:</td>
+                            <td class="label">Previous Balance (not included):</td>
                             <td class="amount">RS ${parseFloat(previousBalance || 0).toFixed(2)}</td>
                         </tr>
                         ` : ''}
@@ -225,22 +249,28 @@ export const generateReceiptHtml = (orderData) => {
                                 <td class="text-right uppercase">${paymentMethod.replace('_', ' ')}</td>
                             </tr>
                             <tr>
-                                <td>CASH RECEIVED:</td>
+                                <td>${paymentMethod === 'cash' || paymentMethod === 'partial_cash' ? 'CASH RECEIVED:' : 'AMOUNT PAID:'}</td>
                                 <td class="text-right">RS ${amountReceived.toFixed(2)}</td>
                             </tr>
-                            ${changeDue > 0.01 ? `
+                            ${amountPaid > 0.01 && amountPaid !== amountReceived ? `
+                            <tr>
+                                <td>AMOUNT APPLIED:</td>
+                                <td class="text-right">RS ${amountPaid.toFixed(2)}</td>
+                            </tr>
+                            ` : ''}
+                            ${actualChange > 0.01 ? `
                             <tr>
                                 <td>CHANGE DUE:</td>
-                                <td class="text-right">RS ${changeDue.toFixed(2)}</td>
+                                <td class="text-right">RS ${actualChange.toFixed(2)}</td>
                             </tr>
                             ` : ''}
                         </table>
                     </div>
 
-                    ${remainingBalance > 0.01 ? `
+                    ${unpaidAmount > 0.01 ? `
                     <div style="margin-top: 8px; padding: 6px; border: 2px solid #000; text-align: center; border-style: double;">
                         <div style="font-size: 10px; font-weight: 700;">OUTSTANDING AMOUNT</div>
-                        <div class="bold" style="font-size: 16px;">RS ${remainingBalance.toFixed(2)}</div>
+                        <div class="bold" style="font-size: 16px;">RS ${unpaidAmount.toFixed(2)}</div>
                     </div>
                     ` : ''}
 

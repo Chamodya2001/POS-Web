@@ -75,11 +75,13 @@ A modern, high-performance, and responsive Point of Sale (POS) system built with
    ```bash
    npm install
    ```
-2. Start development server:
+2. Copy `.env.example` to `.env` and set `VITE_POS_API_URL` to the POS API address.
+3. Start the POS API by following [POS-Api/SETUP.md](../POS-Api/SETUP.md).
+4. Start development server:
    ```bash
    npm run dev
    ```
-3. Build for production:
+5. Build for production:
    ```bash
    npm run build
    ```

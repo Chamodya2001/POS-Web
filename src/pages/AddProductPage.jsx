@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { ArrowLeft, Upload, Save, X, Info, Banknote, Package, Tag, Barcode, Layers, Image as ImageIcon, Plus } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
 import { API } from '../services/appService';
 import config from '../helper/config';
@@ -11,7 +10,6 @@ import { useAuth } from '../context/AuthContext';
 
 
 import CategoryModal from '../components/inventory/CategoryModal';
-import { m } from 'framer-motion';
 
 export default function AddProductPage({ onBack }) {
     const { user } = useAuth();
@@ -70,6 +68,7 @@ export default function AddProductPage({ onBack }) {
                 bar_code: formData.barcode,
                 sale_price: Number(formData.price),
                 stoke_price: Number(formData.cost),
+                current_quantity: Number(formData.stock || 0),
                 low_stock_alert: Number(formData.lowStockThreshold),
                 // stoke_quantity: Number(formData.stock),
                 // current_quantity: Number(formData.stock),
@@ -77,7 +76,7 @@ export default function AddProductPage({ onBack }) {
                 image_code: formData.image_code,
                 status_id: formData.status === "active" ? 1 : 2
             };
-            addProduct(payload);
+            await addProduct(payload);
             onBack();
 
         } catch (error) {
@@ -306,17 +305,19 @@ export default function AddProductPage({ onBack }) {
                                     />
                                 </div>
                             </div>
-                            {/* <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Current Stock</label>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Opening Stock</label>
                                 <input
                                     type="number"
                                     name="stock"
                                     value={formData.stock}
                                     onChange={handleChange}
+                                    min="0"
+                                    step="0.01"
                                     placeholder="0"
                                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/50 dark:text-white"
                                 />
-                            </div> */}
+                            </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Low Stock Alert</label>
                                 <input

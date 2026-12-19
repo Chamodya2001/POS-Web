@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Tag, Plus, X, Image as ImageIcon } from 'lucide-react';
 import { useProducts } from '../../context/ProductContext';
-import clsx from 'clsx';
 
 const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
     const { addCategory, uploadCategoryImage } = useProducts();

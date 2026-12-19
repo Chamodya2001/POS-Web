@@ -1,4 +1,4 @@
-import React, { useState, useEffect, use } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     User, Mail, Phone, MapPin, Briefcase,
     Calendar, Shield, Lock, Save, Trash2,
@@ -73,7 +73,6 @@ export default function EmployeesPage({ onAddEmployee }) {
     const [fetchLoading, setFetchLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [formData, setFormData] = useState(null);
-    const [focusedField, setFocusedField] = useState(null);
 
     // Initial Fetch
     useEffect(() => {
@@ -90,7 +89,7 @@ export default function EmployeesPage({ onAddEmployee }) {
             }
         };
         fetchEmployees();
-    }, []);
+    }, [user?.candidate_id]);
 
     // Set form data when employee selected
     useEffect(() => {
@@ -194,12 +193,12 @@ export default function EmployeesPage({ onAddEmployee }) {
         (emp.email || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    const inputClasses = (name) => clsx(
+    const inputClasses = () => clsx(
         "w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800/50 border rounded-2xl text-sm transition-all duration-300 outline-none shadow-sm",
         isDarkMode
             ? "text-white border-slate-700/50 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-600"
             : "text-slate-900 border-slate-200 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 placeholder-slate-400",
-        focusedField === name && "border-blue-500 shadow-sm ring-4 ring-blue-500/5"
+        "focus:border-blue-500 focus:shadow-sm focus:ring-4 focus:ring-blue-500/5"
     );
 
     const labelClasses = "text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 ml-1 flex items-center gap-1.5";

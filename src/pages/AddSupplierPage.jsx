@@ -4,7 +4,6 @@ import {
     User, Save, ArrowLeft, Shield,
     CheckCircle2, AlertCircle
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
 import { API } from '../services/appService';
 import { useAuth } from '../context/AuthContext';
@@ -12,9 +11,6 @@ import { useAuth } from '../context/AuthContext';
 
 export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
     console.log("AddSupplierPage [V2.0] render - supplierToEdit:", supplierToEdit);
-    const { theme } = useTheme();
-    const isDarkMode = theme === 'dark';
-
     const { user } = useAuth();
 
     const [formData, setFormData] = useState({
@@ -42,7 +38,7 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
                 candidate_id: supplierToEdit.candidate_id || user?.candidate_id || null
             });
         }
-    }, [supplierToEdit]);
+    }, [supplierToEdit, user?.candidate_id]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;

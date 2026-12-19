@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Filter, Mail, Phone, MoreHorizontal, Building2, MapPin, Grid, List, Trash2, Edit2 } from 'lucide-react';
 import API from '../services/appService';
-import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
 
@@ -56,23 +55,23 @@ const SupplierCard = ({ supplier, onEdit, onDelete, canDelete }) => (
 );
 
 export default function SuppliersPage({ onAddSupplier, onEditSupplier }) {
-    const { theme } = useTheme();
     const { user } = useAuth();
     const canDelete = user?.role !== 'admin';
     const [viewMode, setViewMode] = useState('grid');
     const [suppliers, setSuppliers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState('All');
+    const [error, setError] = useState('');
 
     useEffect(() => {
         const fetchSuppliers = async () => {
+            setLoading(true);
+            setError('');
             try {
                 const data = await API.getSuppliers(user?.candidate_id);
-                if (data.success && data.data) {
-                    console.log("SuppliersPage [V2.0]: RAW DATA from API:", data.data);
+                if (data.success && Array.isArray(data.data)) {
                     setSuppliers(data.data.map(s => {
-                        console.log("SuppliersPage [V2.0]: Mapping raw data row:", s);
-                        // Extract the ID from various possible field names
                         const supplierId = s.suplier_id || s.supplier_id || s.id;
                         return {
                             id: supplierId,
@@ -85,27 +84,18 @@ export default function SuppliersPage({ onAddSupplier, onEditSupplier }) {
                         };
                     }));
                 } else {
-                    // Demo Data
-                    setSuppliers([
-                        { id: 1, name: 'Global Tech Solutions', contactPerson: 'John Smith', email: 'john@globaltech.com', phone: '+94 77 123 4567', address: 'Colombo 03, Sri Lanka', status: 'Active' },
-                        { id: 2, name: 'Eco Packaging Co.', contactPerson: 'Sarah Jay', email: 'sarah@ecopack.com', phone: '+94 71 987 6543', address: 'Kandy Road, Malabe', status: 'Active' },
-                        { id: 3, name: 'NextGen Electronics', contactPerson: 'David Perera', email: 'david@nextgen.lk', phone: '+94 11 234 5678', address: 'Galle Road, Mount Lavinia', status: 'Inactive' },
-                    ]);
+                    throw new Error(data.message || 'Unable to load suppliers.');
                 }
             } catch (err) {
                 console.error("Failed to fetch suppliers", err);
-                // Demo Data on error
-                setSuppliers([
-                    { id: 1, name: 'Global Tech Solutions', contactPerson: 'John Smith', email: 'john@globaltech.com', phone: '+1 555-0123', address: '123 Tech Lane, CA', status: 'Active' },
-                    { id: 2, name: 'Eco Packaging Co.', contactPerson: 'Sarah Jay', email: 'sarah@ecopack.com', phone: '+1 555-0124', address: '456 Green St, NY', status: 'Active' },
-                ]);
+                setError(err.message || 'Unable to load suppliers. Please try again.');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchSuppliers();
-    }, []);
+    }, [user?.candidate_id]);
 
     const handleDelete = async (id) => {
         if (!canDelete) return;
@@ -118,14 +108,14 @@ export default function SuppliersPage({ onAddSupplier, onEditSupplier }) {
             }
         } catch (err) {
             console.error("Delete failed", err);
-            // Even if it fails (because backend isn't ready), we'll update UI for demo
-            setSuppliers(prev => prev.filter(s => s.id !== id));
+            setError(err.message || 'Unable to delete supplier. Please try again.');
         }
     };
 
     const filteredSuppliers = suppliers.filter(s =>
-        (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (s.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase())
+        (statusFilter === 'All' || s.status === statusFilter) &&
+        ((s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (s.contactPerson || '').toLowerCase().includes(searchTerm.toLowerCase()))
     );
 
     return (
@@ -172,12 +162,18 @@ export default function SuppliersPage({ onAddSupplier, onEditSupplier }) {
                 </div>
                 <div className="flex gap-3 w-full md:w-auto overflow-x-auto">
                     {['All', 'Active', 'Inactive'].map(filter => (
-                        <button key={filter} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all bg-white dark:bg-slate-900 whitespace-nowrap">
+                        <button key={filter} onClick={() => setStatusFilter(filter)} className={clsx("px-4 py-2 rounded-xl border text-sm font-medium transition-all whitespace-nowrap", statusFilter === filter ? "border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 bg-white dark:bg-slate-900")}>
                             {filter}
                         </button>
                     ))}
                 </div>
             </div>
+
+            {error && (
+                <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex justify-center p-20">

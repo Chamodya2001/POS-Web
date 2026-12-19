@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { API } from "../services/appService";
-import config from "../helper/config";
 import { useAuth } from "./AuthContext";
 
 
@@ -49,21 +48,7 @@ export const ProductProvider = ({ children }) => {
   }
 
 
-  /* ================= FETCH DATA ================= */
-  useEffect(() => {
-   
-    if (!candidate_id) {
-      console.warn("ProductContext: No candidate_id found. Skipping fetch.");
-      setLoading(false);
-      setProducts([]);
-      setCategories([]);
-      return;
-    }
-
-   fetchData();
-  }, [candidate_id,refreshTrigger]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
       try {
         setLoading(true);
         setError(null);
@@ -101,8 +86,8 @@ export const ProductProvider = ({ children }) => {
           name: item.item_name,
           sinhala_name: item.sinhala_name,
           category: categoryMap[item.category_id] || "all",
-          price: item.stoke_price,
-          cost: item.sale_price,
+          price: item.sale_price,
+          cost: item.stoke_price,
           stock: item.current_quantity,
           sku: item.bar_code || "",
           status: item.current_quantity > 0 ? "active" : "out_of_stock",
@@ -110,7 +95,10 @@ export const ProductProvider = ({ children }) => {
             ? API.getProductImageUrl(item.image_code)
             : "/placeholder.png",
           bar_code: item.bar_code,
-          discount: item.discount,
+          discount: Math.min(
+            Number(item.sale_price) || 0,
+            Math.max(0, Number(item.discount) || 0),
+          ),
           measurement_id: item.measurement_id,
           stoke_price: item.stoke_price,
           stoke_ubdate_date: item.stoke_ubdate_date,
@@ -138,14 +126,27 @@ export const ProductProvider = ({ children }) => {
       } finally {
         setLoading(false);
       }
-    };
+    }, [candidate_id]);
+
+  /* ================= FETCH DATA ================= */
+  useEffect(() => {
+    if (!candidate_id) {
+      setLoading(false);
+      setProducts([]);
+      setCategories([]);
+      return;
+    }
+
+    fetchData();
+  }, [candidate_id, refreshTrigger, fetchData]);
 
   /* ================= CRUD HELPERS ================= */
   const addProduct = async (product) => {
     try {
       // Prepare backend payload from UI product shape
       const payload = buildBackendPayload(product);
-      const response = await API.addProduct(payload);
+      payload.current_quantity = Number(product.current_quantity ?? 0);
+      await API.addProduct(payload);
       
       await fetchData();
       alert("Product saved successfully");
@@ -194,16 +195,21 @@ export const ProductProvider = ({ children }) => {
       setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
     } catch (err) {
       console.error("Failed to update product:", err);
+      throw err;
     }
   };
 
-  const deleteProduct = (id) => {
+  const deleteProduct = async (id) => {
     try {
-      API.deleteProduct(id);
+      const response = await API.deleteProduct(id);
+      if (!response?.success) {
+        throw new Error(response?.message || "Failed to delete product");
+      }
+      setProducts(prev => prev.filter(p => p.id !== id));
     } catch (err) {     
        console.error("Failed to delete product:", err);
+       throw err;
     }
-    setProducts(prev => prev.filter(p => p.id !== id));
   };
 
   const addCategory = async (categoryData) => {
@@ -238,6 +244,7 @@ export const ProductProvider = ({ children }) => {
       setCategories(prev => prev.filter(c => c.originalId !== id));
     } catch (err) {
       console.error("Failed to delete category:", err);
+      throw err;
     }
   };
 

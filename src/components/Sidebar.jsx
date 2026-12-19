@@ -6,6 +6,7 @@ import {
 import clsx from 'clsx';
 
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const employeeItems = [
     { id: 'employees', icon: Users, label: 'Employee Details' },
@@ -14,6 +15,7 @@ const employeeItems = [
 
 const Sidebar = ({ activeTab, onTabChange }) => {
     const { logout, user } = useAuth();
+    const { t } = useLanguage();
     const isEmployeeActive = employeeItems.some(item => item.id === activeTab);
     const [employeeExpansion, setEmployeeExpansion] = useState(() => ({
         activeTab,
@@ -39,9 +41,6 @@ const Sidebar = ({ activeTab, onTabChange }) => {
     ].filter(item => {
         if (user?.role === 'admin') {
             return !['orders', 'employee-report', 'employees', 'employee-group'].includes(item.id);
-        }
-        if (user?.role === 'super_admin') {
-            return item.id !== 'pos';
         }
         return true;
     });
@@ -82,7 +81,7 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                                         <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-primary-600 rounded-r-full" />
                                     )}
                                     <Icon className={clsx("w-5 h-5 min-w-[20px]", isActive && "fill-current opacity-20")} />
-                                    <span className="hidden md:block ml-3 font-medium text-sm">Employee</span>
+                                    <span className="hidden md:block ml-3 font-medium text-sm">{t('Employee')}</span>
                                     <ChevronDown className={clsx(
                                         "hidden md:block ml-auto w-4 h-4 transition-transform duration-200",
                                         isEmployeeOpen && "rotate-180"
@@ -108,7 +107,7 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                                             )}
                                             <ChildIcon className={clsx("w-5 h-5 min-w-[20px]", isChildActive && "fill-current opacity-20")} />
                                             <span className={clsx("hidden md:block ml-3 font-medium text-sm transition-transform duration-200", isChildActive ? "translate-x-1" : "group-hover:translate-x-1")}>
-                                                {child.label}
+                                                {t(child.label)}
                                             </span>
                                         </button>
                                     );
@@ -135,7 +134,7 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                             )}
                             <Icon className={clsx("w-5 h-5 min-w-[20px]", isActive && "fill-current opacity-20")} />
                             <span className={clsx("hidden md:block ml-3 font-medium text-sm transition-transform duration-200", isActive ? "translate-x-1" : "group-hover:translate-x-1")}>
-                                {item.label}
+                                {t(item.label)}
                             </span>
                             {item.id === 'orders' && !isActive && (
                                 <span className="hidden md:flex ml-auto bg-red-500 text-white text-[10px] items-center justify-center w-5 h-5 rounded-full font-bold">
@@ -154,7 +153,7 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                     className="w-full flex items-center p-3 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors group"
                 >
                     <LogOut className="w-5 h-5" />
-                    <span className="hidden md:block ml-3 font-medium text-sm group-hover:translate-x-1 transition-transform">Logout</span>
+                    <span className="hidden md:block ml-3 font-medium text-sm group-hover:translate-x-1 transition-transform">{t('Logout')}</span>
                 </button>
             </div>
         </div>

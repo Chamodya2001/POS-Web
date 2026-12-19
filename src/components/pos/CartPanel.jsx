@@ -1,47 +1,146 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Trash2, Plus, Minus, CreditCard, Banknote, Printer, CheckCircle, User, Search, X, UserPlus, Wallet } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { API } from '../../services/appService';
-import { printReceipt } from '../../utils/printReceipt';
 import ReceiptPreviewModal from './ReceiptPreviewModal';
 import clsx from 'clsx';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useProducts } from '../../context/ProductContext';
-import { u } from 'framer-motion/client';
+import { useLanguage } from '../../context/LanguageContext';
 
-const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onComplete }) => {
+const CheckoutModal = ({
+    isOpen,
+    onClose,
+    orderTotal,
+    previousBalance,
+    subtotal,
+    itemDiscount,
+    discountType,
+    discountValue,
+    discountAmount,
+    cart,
+    onComplete,
+}) => {
 
     const { setRefreshTrigger } = useProducts();
+    const { t } = useLanguage();
 
-    const [paymentMethod, setPaymentMethod] = useState('card');
+    const [paymentMethod, setPaymentMethod] = useState('cash');
     const { selectedCustomer } = useCart();
     const { user } = useAuth();
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState(null);
+    const [cashiers, setCashiers] = useState([]);
+    const [selectedCashierId, setSelectedCashierId] = useState('');
+    const [cashiersLoading, setCashiersLoading] = useState(false);
     const [cashPaymentType, setCashPaymentType] = useState('full'); // 'full' or 'partial'
-    const grandTotal = orderTotal + previousBalance;
-    const [cashPaidAmount, setCashPaidAmount] = useState(grandTotal);
+    const grandTotal = orderTotal;
+    const [cashReceived, setCashReceived] = useState(String(grandTotal));
+
+    React.useEffect(() => {
+        if (isOpen) {
+            setPaymentMethod('cash');
+            setCashReceived(String(orderTotal));
+            setCashPaymentType('full');
+        }
+    }, [isOpen, orderTotal]);
+
+    React.useEffect(() => {
+        if (!isOpen || user?.role !== 'super_admin') return undefined;
+
+        let isActive = true;
+        setSelectedCashierId('');
+        setCashiersLoading(true);
+        API.getEmployees(user.candidate_id)
+            .then((response) => {
+                if (!response?.success || !Array.isArray(response.data)) {
+                    throw new Error(response?.message || 'Unable to load cashiers.');
+                }
+                if (isActive) {
+                    setCashiers(response.data.filter(employee => Number(employee.status_id) === 1));
+                }
+            })
+            .catch((fetchError) => {
+                console.error('Failed to load cashiers for checkout', fetchError);
+                if (isActive) setError(fetchError.message || 'Unable to load cashiers.');
+            })
+            .finally(() => {
+                if (isActive) setCashiersLoading(false);
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [isOpen, user?.candidate_id, user?.role]);
 
     if (!isOpen) return null;
 
     const handlePayment = async () => {
+        const tenderedCash = Number(cashReceived);
+        const amountPaid = paymentMethod === 'loan'
+            ? 0
+            : paymentMethod === 'cash'
+                ? Math.min(Number.isFinite(tenderedCash) ? tenderedCash : 0, orderTotal)
+                : orderTotal;
+        const cashierId = user?.casior_id || selectedCashierId;
+        if (!cashierId) {
+            setError('Select the cashier handling this sale.');
+            return;
+        }
+        if (paymentMethod === 'cash') {
+            if (!Number.isFinite(tenderedCash) || tenderedCash < 0) {
+                setError('Enter a valid cash received amount.');
+                return;
+            }
+            if (cashPaymentType === 'full' && amountPaid < orderTotal) {
+                setError('Cash received is less than the total. Choose partial payment or enter enough cash.');
+                return;
+            }
+            if (cashPaymentType === 'partial' && amountPaid <= 0) {
+                setError('Enter the cash amount received.');
+                return;
+            }
+        }
+        if (paymentMethod === 'loan' && !selectedCustomer) {
+            setError('Select a customer before creating an outstanding balance.');
+            return;
+        }
+        if (amountPaid < orderTotal && !selectedCustomer) {
+            setError('Select a customer before creating an outstanding balance.');
+            return;
+        }
+
         setIsProcessing(true);
         setError(null);
 
         try {
+            const refinedPaymentMethod = paymentMethod === 'cash'
+                ? amountPaid < orderTotal ? 'partial_cash' : 'cash'
+                : paymentMethod;
+            const actualCashReceived = paymentMethod === 'cash' ? tenderedCash : 0;
+            const changeDue = paymentMethod === 'cash' ? Math.max(actualCashReceived - orderTotal, 0) : 0;
             const orderData = {
                 candidate_id: user?.candidate_id || 1,
-                casior_id: user?.casior_id || 1,
+                casior_id: Number(cashierId),
                 customer_id: selectedCustomer ? selectedCustomer.customer_id : null,
                 total_amount: orderTotal,
-                payment_method: paymentMethod,
+                paid_amount: amountPaid,
+                subtotal_amount: subtotal,
+                item_discount_amount: itemDiscount,
+                discount_type: discountType,
+                discount_value: discountValue,
+                discount_amount: discountAmount,
+                cash_received: actualCashReceived,
+                change_amount: changeDue,
+                payment_method: refinedPaymentMethod,
                 status_id: 1, // Completed
                 items: cart.map(item => ({
                     item_id:  parseInt(item.id),
                     item_name: item.name,
                     quantity: item.quantity,
-                    price: item.price
+                    price: item.price,
+                    discount: item.discount || 0,
                 }))
             };
 
@@ -49,49 +148,26 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
 
             if (response.success) {
                 const orderId = response.data?.order_process_id || 'N/A';
-
-                // Sync Loan Balance if a customer is selected
-                if (selectedCustomer) {
-                    let newBalance = grandTotal; // Default for 'loan' or 'card' where nothing/full is paid against the debt? 
-                    // Wait: if it's 'card' or 'cash' (full), they paid the grandTotal, so newBalance is 0.
-                    // If it's 'loan', they paid 0, so newBalance is grandTotal.
-                    // If it's 'partial cash', they paid cashPaidAmount, so newBalance is grandTotal - cashPaidAmount.
-
-                    if (paymentMethod === 'loan') {
-                        newBalance = grandTotal;
-                    } else if (paymentMethod === 'cash') {
-                        if (cashPaymentType === 'full') {
-                            newBalance = 0;
-                        } else {
-                            newBalance = grandTotal - (parseFloat(cashPaidAmount) || 0);
-                        }
-                    } else if (paymentMethod === 'card') {
-                        // Assuming card covers the full grand total
-                        newBalance = 0;
-                    }
-
-                    try {
-                        await API.saveLoan({
-                            candidate_id: user?.candidate_id || 1,
-                            customer_id: selectedCustomer.customer_id,
-                            loan_balance: Math.max(0, newBalance),
-                            status_id: 1 // ACTIVE
-                        });
-                    } catch (loanErr) {
-                        console.error("Failed to sync loan balance:", loanErr);
-                        // We don't block completion if loan sync fails but log it
-                    }
-                }
-
-                const refinedPaymentMethod = paymentMethod === 'cash' && cashPaymentType === 'partial' ? 'partial_cash' : paymentMethod;
+                const persistedTotal = Number(response.data?.total_amount ?? orderTotal);
+                const persistedPaid = Number(response.data?.paid_amount ?? amountPaid);
+                const persistedCashReceived = Number(response.data?.cash_received ?? actualCashReceived);
+                const persistedChange = Number(response.data?.change_amount ?? changeDue);
 
                 const receiptData = {
                     orderId: orderId,
                     items: orderData.items,
-                    orderTotal: orderTotal,
+                    orderTotal: persistedTotal,
+                    subtotalAmount: subtotal,
+                    itemDiscountAmount: itemDiscount,
+                    discountType: discountType,
+                    discountValue: discountValue,
+                    discountAmount: discountAmount,
                     previousBalance: previousBalance,
-                    grandTotal: grandTotal,
-                    cashPaidAmount: parseFloat(cashPaidAmount),
+                    grandTotal: persistedTotal,
+                    cashReceived: persistedCashReceived,
+                    cashPaidAmount: persistedPaid,
+                    changeDue: persistedChange,
+                    remainingBalance: Number(response.data?.remaining_balance ?? Math.max(persistedTotal - persistedPaid, 0)),
                     paymentMethod: refinedPaymentMethod,
                     user: user,
                     customer: selectedCustomer
@@ -106,7 +182,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                 setError(response.message || "Failed to save order");
             }
         } catch (err) {
-            setError("Failed to process payment. Please try again.");
+            setError(err?.message || "Failed to process payment. Please try again.");
             console.error(err);
         } finally {
             refreshProducts();
@@ -120,22 +196,59 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative">
+            <div className="bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md max-h-[92vh] overflow-y-auto relative">
                 <div className="p-6 border-b border-slate-100">
                     <h2 className="text-xl font-bold text-slate-800">Payment</h2>
-                    <p className="text-sm text-slate-500">Select payment method for order #12345</p>
+                    <p className="text-sm text-slate-500">{t('Choose a payment method')}</p>
                 </div>
 
                 <div className="p-6 space-y-6">
                     <div className="text-center py-4 bg-primary-50 rounded-xl border border-primary-100 border-dashed">
-                        <p className="text-slate-500 text-sm mb-1">Grand Total</p>
+                        <p className="text-slate-500 text-sm mb-1">{t('Grand Total')}</p>
                         <p className="text-4xl font-bold text-primary-600">RS {grandTotal.toFixed(2)}</p>
+                        {itemDiscount + discountAmount > 0 && (
+                            <p className="mt-1 text-xs font-medium text-emerald-700">
+                                {t('Discount applied')}: RS {(itemDiscount + discountAmount).toFixed(2)}
+                            </p>
+                        )}
                         {previousBalance > 0 && (
                             <p className="text-[10px] text-slate-400 mt-1 font-bold italic">
                                 (Ordered: RS {orderTotal.toFixed(2)} + Prev: RS {previousBalance.toFixed(2)})
                             </p>
                         )}
                     </div>
+
+                    {user?.role === 'super_admin' && (
+                        <div>
+                            <label htmlFor="checkout-cashier" className="block text-xs font-bold text-slate-500 mb-2">
+                                Cashier handling this sale
+                            </label>
+                            <select
+                                id="checkout-cashier"
+                                value={selectedCashierId}
+                                onChange={(event) => {
+                                    setSelectedCashierId(event.target.value);
+                                    setError(null);
+                                }}
+                                disabled={cashiersLoading || cashiers.length === 0}
+                                className="w-full p-3 bg-white border border-slate-200 rounded-xl text-sm disabled:bg-slate-100"
+                            >
+                                <option value="">
+                                    {cashiersLoading ? 'Loading cashiers...' : 'Select cashier'}
+                                </option>
+                                {cashiers.map((cashier) => (
+                                    <option key={cashier.casior_id} value={cashier.casior_id}>
+                                        {cashier.first_name} {cashier.last_name || ''}
+                                    </option>
+                                ))}
+                            </select>
+                            {!cashiersLoading && cashiers.length === 0 && (
+                                <p className="mt-2 text-xs text-red-600">
+                                    Add an active cashier before processing a sale.
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-3 gap-3">
                         {[
@@ -168,7 +281,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                                 <button
                                     onClick={() => {
                                         setCashPaymentType('full');
-                                        setCashPaidAmount(grandTotal);
+                                        setCashReceived(String(grandTotal));
                                         setError(null);
                                     }}
                                     className={clsx(
@@ -178,7 +291,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                                             : "text-slate-500 hover:text-slate-700"
                                     )}
                                 >
-                                    Full Payment
+                                    {t('Full Payment')}
                                 </button>
                                 <button
                                     onClick={() => {
@@ -192,31 +305,65 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                                             : "text-slate-500 hover:text-slate-700"
                                     )}
                                 >
-                                    Partial Payment
+                                    {t('Partial Payment')}
                                 </button>
                             </div>
 
-                            {cashPaymentType === 'partial' && (
-                                <div className="space-y-3">
+                            <div className="flex flex-wrap gap-2">
+                                {[grandTotal, Math.ceil(grandTotal / 100) * 100, Math.ceil(grandTotal / 500) * 500]
+                                    .filter((amount, index, amounts) => amounts.indexOf(amount) === index)
+                                    .map((amount, index) => (
+                                        <button
+                                            key={`${amount}-${index}`}
+                                            type="button"
+                                            onClick={() => {
+                                                setCashReceived(amount.toFixed(2));
+                                                setError(null);
+                                            }}
+                                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-primary-300 hover:text-primary-700"
+                                        >
+                                            {index === 0 ? t('Exact amount') : `RS ${amount.toFixed(2)}`}
+                                        </button>
+                                    ))}
+                            </div>
+
+                            <div className="space-y-3">
                                     <div className="relative">
-                                        <p className="text-xs font-bold text-slate-500 mb-1.5 ml-1">Paid Amount (Cash)</p>
+                                        <p className="text-xs font-bold text-slate-500 mb-1.5 ml-1">{t('Cash received')}</p>
                                         <div className="relative">
                                             <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">RS</span>
                                             <input
-                                                type="number"
-                                                value={cashPaidAmount}
-                                                onChange={(e) => setCashPaidAmount(e.target.value)}
-                                                className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-bold text-lg"
+                                                type="text"
+                                                inputMode="decimal"
+                                                value={cashReceived}
+                                                onChange={(event) => {
+                                                    const value = event.target.value;
+                                                    if (/^\d*(\.\d{0,2})?$/.test(value)) {
+                                                        setCashReceived(value);
+                                                    }
+                                                }}
+                                                aria-label={t('Cash received')}
+                                                autoComplete="off"
+                                                className="w-full pl-12 pr-4 py-3 bg-slate-50 text-slate-900 placeholder:text-slate-400 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-bold text-lg"
                                                 placeholder="0.00"
                                             />
                                         </div>
                                     </div>
-                                    <div className="p-3 bg-primary-50 border border-primary-100 rounded-xl flex items-center justify-between">
-                                        <span className="text-xs font-bold text-primary-600 uppercase">Balance to Loan</span>
-                                        <span className="font-black text-primary-700">RS {(grandTotal - (parseFloat(cashPaidAmount) || 0)).toFixed(2)}</span>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                            <p className="text-[11px] font-semibold text-slate-500">{t('Change due')}</p>
+                                            <p className="mt-1 font-bold text-emerald-700">
+                                                RS {Math.max((Number(cashReceived) || 0) - grandTotal, 0).toFixed(2)}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                                            <p className="text-[11px] font-semibold text-amber-700">{t('Remaining balance')}</p>
+                                            <p className="mt-1 font-bold text-amber-800">
+                                                RS {Math.max(grandTotal - Math.min(Number(cashReceived) || 0, grandTotal), 0).toFixed(2)}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
-                            )}
                         </div>
                     )}
 
@@ -233,7 +380,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                                     <User className="w-5 h-5" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-semibold text-slate-500 uppercase">Confirm Customer</p>
+                                    <p className="text-xs font-semibold text-slate-500 uppercase">{t('Confirm Customer')}</p>
                                     <p className={clsx(
                                         "font-bold text-sm",
                                         selectedCustomer ? "text-slate-900" : "text-red-600"
@@ -248,7 +395,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                     {error && (
                         <div className="p-3 bg-red-50 border border-red-100 rounded-xl flex items-center gap-2 text-red-600 slide-in-from-top-2 animate-in duration-200">
                             <X className="w-4 h-4 shrink-0" />
-                            <p className="text-xs font-bold">{error}</p>
+                            <p className="text-xs font-bold">{t(error)}</p>
                         </div>
                     )}
                 </div>
@@ -263,7 +410,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                             <span className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                         ) : (
                             <>
-                                Confirm Payment <CheckCircle className="w-5 h-5" />
+                                {t('Confirm Payment')} <CheckCircle className="w-5 h-5" />
                             </>
                         )}
                     </button>
@@ -272,7 +419,7 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
                         disabled={isProcessing}
                         className="w-full mt-3 py-3 text-slate-500 hover:text-slate-800 font-medium text-sm text-center"
                     >
-                        Cancel Transaction
+                        {t('Cancel Transaction')}
                     </button>
                 </div>
             </div>
@@ -281,9 +428,31 @@ const CheckoutModal = ({ isOpen, onClose, orderTotal, previousBalance, cart, onC
 };
 
 const CartPanel = () => {
+    const { t } = useLanguage();
     const { user } = useAuth();
-    const { cart, removeFromCart, updateQuantity, calculateTotal, clearCart, selectedCustomer, setSelectedCustomer } = useCart();
-    const { subtotal, tax, total, previousBalance, finalTotal } = calculateTotal();
+    const {
+        cart,
+        removeFromCart,
+        updateQuantity,
+        calculateTotal,
+        clearCart,
+        selectedCustomer,
+        setSelectedCustomer,
+        orderDiscountType,
+        setOrderDiscountType,
+        orderDiscountValue,
+        setOrderDiscountValue,
+    } = useCart();
+    const {
+        total,
+        subtotal,
+        itemDiscount,
+        discountType,
+        discountValue,
+        discountAmount,
+        previousBalance,
+        finalTotal,
+    } = calculateTotal();
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
     const [isReceiptOpen, setIsReceiptOpen] = useState(false);
     const [lastOrderData, setLastOrderData] = useState(null);
@@ -294,32 +463,24 @@ const CartPanel = () => {
     const [customers, setCustomers] = useState([]);
     const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
 
-    const fetchCustomers = async () => {
+    const fetchCustomers = useCallback(async () => {
         setIsLoadingCustomers(true);
         try {
             const response = await API.getCustomers(user?.candidate_id);
             if (response.success) {
                 setCustomers(response.data);
-
-                // If we have a selected customer, refresh their data from the new list
-                if (selectedCustomer) {
-                    const latestData = response.data.find(c => c.customer_id === selectedCustomer.customer_id);
-                    if (latestData) {
-                        setSelectedCustomer(latestData);
-                    }
-                }
             }
         } catch (err) {
             console.error("Failed to fetch customers", err);
         } finally {
             setIsLoadingCustomers(false);
         }
-    };
+    }, [user?.candidate_id]);
 
     // Auto-refresh customer data on mount to get latest balances
     React.useEffect(() => {
         fetchCustomers();
-    }, []);
+    }, [fetchCustomers]);
 
     const filteredCustomers = customers.filter(c =>
         `${c.first_name} ${c.last_name}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -344,8 +505,7 @@ const CartPanel = () => {
             <div className="p-4 border-b border-slate-100">
                 <div className="flex items-center justify-between mb-3">
                     <div className="flex items-baseline gap-2">
-                        <h2 className="font-bold text-lg text-slate-800">Current Order</h2>
-                        <span className="text-[10px] text-slate-400 font-medium">#883920</span>
+                        <h2 className="font-bold text-lg text-slate-800">{t('Current Order')}</h2>
                     </div>
                     <button
                         onClick={clearCart}
@@ -359,16 +519,19 @@ const CartPanel = () => {
                 {/* Customer Selector */}
                 <div className="relative">
                     {!selectedCustomer ? (
-                        <button
-                            onClick={toggleCustomerSearch}
-                            className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs flex items-center justify-between hover:bg-slate-100 transition-all group"
-                        >
-                            <div className="flex items-center gap-2 text-slate-500 group-hover:text-slate-700">
-                                <UserPlus className="w-3.5 h-3.5" />
-                                <span className="font-bold">Add Customer</span>
+                        <div className="w-full py-2 px-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-emerald-700">
+                                <User className="w-3.5 h-3.5" />
+                                <span className="font-bold">Walk-in Customer</span>
                             </div>
-                            <Search className="w-3.5 h-3.5 text-slate-400" />
-                        </button>
+                            <button
+                                onClick={toggleCustomerSearch}
+                                className="flex items-center gap-1 text-primary-700 font-bold hover:text-primary-800"
+                            >
+                                <UserPlus className="w-3.5 h-3.5" />
+                                {t('Add Customer')}
+                            </button>
+                        </div>
                     ) : (
                         <div className="flex items-center justify-between p-2 bg-primary-50 border border-primary-200 rounded-lg animate-in fade-in zoom-in duration-300">
                             <div className="flex items-center gap-2 min-w-0">
@@ -388,8 +551,11 @@ const CartPanel = () => {
                             </div>
                             <button
                                 onClick={() => setSelectedCustomer(null)}
-                                className="p-1 hover:bg-primary-200 text-primary-600 rounded-md transition-colors"
+                                title="Remove customer and use walk-in sale"
+                                aria-label="Remove customer and use walk-in sale"
+                                className="px-2 py-1 flex items-center gap-1 hover:bg-primary-200 text-primary-600 rounded-md transition-colors text-[10px] font-bold"
                             >
+                                Walk-in
                                 <X className="w-3.5 h-3.5" />
                             </button>
                         </div>
@@ -398,7 +564,7 @@ const CartPanel = () => {
                     {/* Customer Search Dropdown */}
                     <AnimatePresence>
                         {isCustomerSearchOpen && (
-                            <motion.div
+                            <Motion.div
                                 initial={{ opacity: 0, y: -10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -10 }}
@@ -410,7 +576,7 @@ const CartPanel = () => {
                                         <input
                                             autoFocus
                                             type="text"
-                                            placeholder="Search by name or phone..."
+                                            placeholder={t('Search by name or phone...')}
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
                                             className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
@@ -449,11 +615,11 @@ const CartPanel = () => {
                                         ))
                                     ) : (
                                         <div className="p-8 text-center text-slate-500">
-                                            <p className="text-sm">No customers found</p>
+                                            <p className="text-sm">{t('No customers found')}</p>
                                         </div>
                                     )}
                                 </div>
-                            </motion.div>
+                            </Motion.div>
                         )}
                     </AnimatePresence>
                 </div>
@@ -465,13 +631,13 @@ const CartPanel = () => {
                         <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mb-4">
                             <Printer className="w-10 h-10" />
                         </div>
-                        <p className="font-medium">Cart is empty</p>
-                        <p className="text-xs">Scan items or select from grid</p>
+                        <p className="font-medium">{t('Cart is empty')}</p>
+                        <p className="text-xs">{t('Scan items or select from grid')}</p>
                     </div>
                 ) : (
                     <AnimatePresence initial={false}>
                         {cart.map((item) => (
-                            <motion.div
+                            <Motion.div
                                 key={item.id}
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
@@ -484,7 +650,14 @@ const CartPanel = () => {
 
                                 <div className="flex-1 min-w-0">
                                     <h4 className="font-bold text-slate-800 text-[13px] truncate leading-tight">{item.name}</h4>
-                                    <p className="text-[11px] text-primary-600 font-black mt-0.5">RS {item.price.toFixed(2)}</p>
+                                    <p className="text-[11px] text-primary-600 font-black mt-0.5">
+                                        RS {(Math.max(item.price - (Number(item.discount) || 0), 0)).toFixed(2)} {t('each')}
+                                    </p>
+                                    {Number(item.discount) > 0 && (
+                                        <p className="text-[10px] font-medium text-emerald-700">
+                                            {t('Discount')}: RS {Number(item.discount).toFixed(2)} / {t('unit')}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="flex items-center gap-1.5 bg-white rounded-md border border-slate-200 p-0.5 shadow-sm">
@@ -508,7 +681,15 @@ const CartPanel = () => {
                                         <Plus className="w-2.5 h-2.5" />
                                     </button>
                                 </div>
-                            </motion.div>
+                                <button
+                                    onClick={() => removeFromCart(item.id)}
+                                    title={t('Remove item')}
+                                    aria-label={t('Remove item')}
+                                    className="p-1.5 text-slate-400 hover:text-red-500 rounded-md"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
+                            </Motion.div>
                         ))}
                     </AnimatePresence>
                 )}
@@ -516,18 +697,76 @@ const CartPanel = () => {
 
             <div className="px-4 py-3 bg-white border-t border-slate-200 shadow-[0_-5px_20px_rgba(0,0,0,0.02)] z-10">
                 <div className="space-y-1.5 mb-3">
-                    <div className="flex justify-between text-xs text-slate-500 italic">
-                        <span>Current Order Total</span>
+                    <div className="flex justify-between text-xs text-slate-500">
+                        <span>{t('Subtotal')}</span>
+                        <span>RS {subtotal.toFixed(2)}</span>
+                    </div>
+                    {itemDiscount > 0 && (
+                        <div className="flex justify-between text-xs text-emerald-700">
+                            <span>{t('Product discounts')}</span>
+                            <span>- RS {itemDiscount.toFixed(2)}</span>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-2 py-1">
+                        <label htmlFor="order-discount-type" className="text-xs font-medium text-slate-600">
+                            {t('Order discount')}
+                        </label>
+                        <div className="flex items-center gap-2">
+                            <select
+                                id="order-discount-type"
+                                value={orderDiscountType}
+                                onChange={(event) => {
+                                setOrderDiscountType(event.target.value);
+                                if (event.target.value === 'none') setOrderDiscountValue(0);
+                                }}
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none focus:border-primary-500"
+                            >
+                                <option value="none">{t('No discount')}</option>
+                                <option value="fixed">{t('Fixed amount')}</option>
+                                <option value="percentage">{t('Percentage')}</option>
+                            </select>
+                            {orderDiscountType !== 'none' && (
+                                <div className="relative w-24">
+                                    <input
+                                        aria-label={t('Discount value')}
+                                        type="number"
+                                        min="0"
+                                        max={orderDiscountType === 'percentage' ? '100' : undefined}
+                                        step="0.01"
+                                        value={orderDiscountValue}
+                                        onChange={(event) => setOrderDiscountValue(
+                                            Math.min(
+                                                orderDiscountType === 'percentage' ? 100 : Number.MAX_SAFE_INTEGER,
+                                                Math.max(0, Number(event.target.value) || 0),
+                                            ),
+                                        )}
+                                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 pr-7 text-right text-xs text-slate-700 outline-none focus:border-primary-500"
+                                    />
+                                    <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
+                                        {orderDiscountType === 'percentage' ? '%' : 'RS'}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    {discountAmount > 0 && (
+                        <div className="flex justify-between text-xs text-emerald-700">
+                            <span>{t('Order discount applied')}</span>
+                            <span>- RS {discountAmount.toFixed(2)}</span>
+                        </div>
+                    )}
+                    <div className="flex justify-between text-xs font-semibold text-slate-700">
+                        <span>{t('Total to pay')}</span>
                         <span>RS {total.toFixed(2)}</span>
                     </div>
                     {selectedCustomer && (
                         <div className="flex justify-between text-xs font-bold text-red-500 italic">
-                            <span>Previous Balance</span>
+                            <span>{t('Previous customer balance (not included)')}</span>
                             <span>RS {previousBalance.toFixed(2)}</span>
                         </div>
                     )}
                     <div className="flex justify-between text-lg font-black text-slate-900 pt-1.5 border-t border-slate-900">
-                        <span>GRAND TOTAL</span>
+                        <span>{t('GRAND TOTAL')}</span>
                         <span>RS {finalTotal.toFixed(2)}</span>
                     </div>
                 </div>
@@ -548,6 +787,11 @@ const CartPanel = () => {
                 onClose={() => setIsCheckoutOpen(false)}
                 orderTotal={total}
                 previousBalance={previousBalance}
+                subtotal={subtotal}
+                itemDiscount={itemDiscount}
+                discountType={discountType}
+                discountValue={discountValue}
+                discountAmount={discountAmount}
                 cart={cart}
                 onComplete={async (data) => {
                     setIsCheckoutOpen(false);

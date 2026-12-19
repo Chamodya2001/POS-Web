@@ -10,12 +10,22 @@ export const useCart = () => { // Custom hook for easy access
     return context;
 };
 
+const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+const normalizeCartItem = (item) => {
+    const price = Math.max(0, Number(item.price) || 0);
+    const discount = Math.min(price, Math.max(0, Number(item.discount) || 0));
+    return { ...item, price, discount };
+};
+
 export const CartProvider = ({ children }) => {
     const [cart, setCart] = useState(() => {
         const savedCart = localStorage.getItem('pos_cart');
         if (savedCart) {
             try {
-                return JSON.parse(savedCart);
+                const parsedCart = JSON.parse(savedCart);
+                return Array.isArray(parsedCart)
+                    ? parsedCart.filter(item => item && typeof item === 'object').map(normalizeCartItem)
+                    : [];
             } catch (e) {
                 console.error("Failed to parse cart", e);
                 return [];
@@ -25,6 +35,14 @@ export const CartProvider = ({ children }) => {
     });
 
     const [selectedCustomer, setSelectedCustomer] = useState(() => {
+        const savedCart = localStorage.getItem('pos_cart');
+        try {
+            const cartItems = savedCart ? JSON.parse(savedCart) : null;
+            if (!Array.isArray(cartItems) || cartItems.length === 0) return null;
+        } catch {
+            return null;
+        }
+
         const savedCustomer = localStorage.getItem('pos_selected_customer');
         if (savedCustomer) {
             try {
@@ -37,8 +55,26 @@ export const CartProvider = ({ children }) => {
         return null;
     });
 
-    const [discount, setDiscount] = useState(0);
-    const [taxRate] = useState(0); // Set tax to 0 as requested
+    const [orderDiscountType, setOrderDiscountType] = useState(() => {
+        try {
+            const savedCart = JSON.parse(localStorage.getItem('pos_cart') || '[]');
+            const savedType = localStorage.getItem('pos_order_discount_type');
+            return savedCart.length && ['fixed', 'percentage'].includes(savedType) ? savedType : 'none';
+        } catch {
+            return 'none';
+        }
+    });
+    const [orderDiscountValue, setOrderDiscountValue] = useState(() => {
+        try {
+            const savedCart = JSON.parse(localStorage.getItem('pos_cart') || '[]');
+            return savedCart.length
+                ? Math.max(0, Number(localStorage.getItem('pos_order_discount_value')) || 0)
+                : 0;
+        } catch {
+            return 0;
+        }
+    });
+    const [taxRate] = useState(0);
 
     // Save cart to local storage on change
     useEffect(() => {
@@ -53,6 +89,11 @@ export const CartProvider = ({ children }) => {
             localStorage.removeItem('pos_selected_customer');
         }
     }, [selectedCustomer]);
+
+    useEffect(() => {
+        localStorage.setItem('pos_order_discount_type', orderDiscountType);
+        localStorage.setItem('pos_order_discount_value', String(orderDiscountValue));
+    }, [orderDiscountType, orderDiscountValue]);
 
     const addToCart = (product) => {
         if (!product || !product.id || product.stock <= 0) return;
@@ -78,7 +119,10 @@ export const CartProvider = ({ children }) => {
                     ...product, 
                     quantity: 1, 
                     price: parseFloat(product.price) || 0,
-                    discount: parseFloat(product.discount) || 0
+                    discount: Math.min(
+                        Math.max(0, parseFloat(product.discount) || 0),
+                        parseFloat(product.price) || 0,
+                    )
                 }];
             }
         });
@@ -111,7 +155,13 @@ export const CartProvider = ({ children }) => {
         setCart((prevCart) => {
             return prevCart.map((item) => {
                 if (item.id === productId) {
-                    return { ...item, discount: Math.max(0, parseFloat(newDiscount) || 0) };
+                    return {
+                        ...item,
+                        discount: Math.min(
+                            Math.max(0, parseFloat(newDiscount) || 0),
+                            Math.max(0, parseFloat(item.price) || 0),
+                        ),
+                    };
                 }
                 return item;
             });
@@ -120,24 +170,45 @@ export const CartProvider = ({ children }) => {
 
     const clearCart = () => {
         setCart([]);
-        setDiscount(0);
+        setOrderDiscountType('none');
+        setOrderDiscountValue(0);
         setSelectedCustomer(null);
     };
 
     const calculateTotal = () => {
-        const subtotal = cart.reduce((total, item) => total + (parseFloat(item.price) * item.quantity), 0);
-        const itemDiscounts = cart.reduce((discount, item) => discount + ((parseFloat(item.discount) || 0) * item.quantity), 0);
-        const tax = (subtotal - itemDiscounts) * taxRate;
-        const currentTotal = subtotal - itemDiscounts + tax;
+        const subtotal = roundMoney(cart.reduce(
+            (total, item) => total + (Math.max(0, Number(item.price) || 0) * item.quantity),
+            0,
+        ));
+        const itemDiscounts = roundMoney(cart.reduce(
+            (sum, item) => sum + (
+                Math.min(Math.max(0, Number(item.discount) || 0), Math.max(0, Number(item.price) || 0))
+                * item.quantity
+            ),
+            0,
+        ));
+        const discountableSubtotal = Math.max(0, roundMoney(subtotal - itemDiscounts));
+        const discountValue = Math.max(0, Number(orderDiscountValue) || 0);
+        const orderDiscountAmount = orderDiscountType === 'percentage'
+            ? roundMoney(discountableSubtotal * Math.min(discountValue, 100) / 100)
+            : orderDiscountType === 'fixed'
+                ? Math.min(discountableSubtotal, roundMoney(discountValue))
+                : 0;
+        const tax = roundMoney(discountableSubtotal - orderDiscountAmount) * taxRate;
+        const currentTotal = roundMoney(discountableSubtotal - orderDiscountAmount + tax);
         const previousBalance = selectedCustomer ? parseFloat(selectedCustomer.loan_balance || 0) : 0;
 
         return {
             subtotal,
             tax,
-            discount: itemDiscounts,
+            itemDiscount: itemDiscounts,
+            discount: roundMoney(itemDiscounts + orderDiscountAmount),
+            discountType: orderDiscountType,
+            discountValue,
+            discountAmount: orderDiscountAmount,
             total: Math.max(0, currentTotal),
             previousBalance,
-            finalTotal: Math.max(0, currentTotal + previousBalance)
+            finalTotal: Math.max(0, currentTotal)
         };
     };
 
@@ -149,8 +220,10 @@ export const CartProvider = ({ children }) => {
         updateItemDiscount,
         clearCart,
         calculateTotal,
-        discount,
-        setDiscount,
+        orderDiscountType,
+        setOrderDiscountType,
+        orderDiscountValue,
+        setOrderDiscountValue,
         selectedCustomer,
         setSelectedCustomer
     };

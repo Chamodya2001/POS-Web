@@ -44,7 +44,7 @@ const API_ROUTES = {
         GET: (candidateId) => `${API_BASE_URL}/api/item/get/all/${candidateId}`,
         GET_BY_ID: (id) => `${API_BASE_URL}/api/item/${id}`,
         UPDATE: (id) => `${API_BASE_URL}/api/item/update/${id}`,
-        DELETE: (id) => `${API_BASE_URL}/api/item/${id}/delete`,
+        DELETE: (id) => `${API_BASE_URL}/api/item/${id}`,
         UPLOAD_IMAGE: `${API_BASE_URL}/api/item/upload-image`,
     },
     CATEGORIES: {
@@ -66,8 +66,6 @@ const API_ROUTES = {
         SAVE: `${API_BASE_URL}/api/stock/save`,
         GET: `${API_BASE_URL}/api/stock/get`,
         GET_BY_ID: (id) => `${API_BASE_URL}/api/stock/${id}`,
-        UPDATE: (id) => `${API_BASE_URL}/api/stock/${id}`,
-        DELETE: (id) => `${API_BASE_URL}/api/stock/${id}`,
     },
     LOANS: {
         SAVE: `${API_BASE_URL}/api/loan/save`,
@@ -75,6 +73,7 @@ const API_ROUTES = {
         GET_BY_ID: (id) => `${API_BASE_URL}/api/loan/${id}`,
         UPDATE: (id) => `${API_BASE_URL}/api/loan/${id}`,
         DELETE: (id) => `${API_BASE_URL}/api/loan/${id}`,
+        CUSTOMER_PAYMENTS: (customerId) => `${API_BASE_URL}/api/loan/customer/${customerId}/payments`,
     },
     CANDIDATE_FULL: {
         FULL_DATA: (candidateId) => `${API_BASE_URL}/api/candidate-full/full-data/${candidateId}`,
@@ -506,12 +505,12 @@ async function addStock(data) {
     return APIHandler.handleResponse(response);
 }
 
-async function getAllStocks() {
+async function getAllStocks(candidateId) {
     const requestOptions = {
         method: "GET",
         headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
     };
-    const response = await fetch(API_ROUTES.STOCKS.GET, requestOptions);
+    const response = await fetch(`${API_ROUTES.STOCKS.GET}?candidate_id=${candidateId}`, requestOptions);
     return APIHandler.handleResponse(response);
 }
 
@@ -521,25 +520,6 @@ async function getStockById(id) {
         headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
     };
     const response = await fetch(API_ROUTES.STOCKS.GET_BY_ID(id), requestOptions);
-    return APIHandler.handleResponse(response);
-}
-
-async function updateStock(id, data) {
-    const requestOptions = {
-        method: "PUT",
-        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
-        body: JSON.stringify(data),
-    };
-    const response = await fetch(API_ROUTES.STOCKS.UPDATE(id), requestOptions);
-    return APIHandler.handleResponse(response);
-}
-
-async function deleteStock(id) {
-    const requestOptions = {
-        method: "DELETE",
-        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
-    };
-    const response = await fetch(API_ROUTES.STOCKS.DELETE(id), requestOptions);
     return APIHandler.handleResponse(response);
 }
 
@@ -589,6 +569,27 @@ async function deleteLoan(id) {
         headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
     };
     const response = await fetch(API_ROUTES.LOANS.DELETE(id), requestOptions);
+    return APIHandler.handleResponse(response);
+}
+
+async function getCustomerLoanPayments(customerId, candidateId) {
+    const requestOptions = {
+        method: "GET",
+        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
+    };
+    const url = new URL(API_ROUTES.LOANS.CUSTOMER_PAYMENTS(customerId));
+    url.searchParams.set("candidate_id", candidateId);
+    const response = await fetch(url, requestOptions);
+    return APIHandler.handleResponse(response);
+}
+
+async function payCustomerLoan(customerId, data) {
+    const requestOptions = {
+        method: "POST",
+        headers: APIHandler.getHeader(config.azure_ad_config.apis.POS.name),
+        body: JSON.stringify(data),
+    };
+    const response = await fetch(API_ROUTES.LOANS.CUSTOMER_PAYMENTS(customerId), requestOptions);
     return APIHandler.handleResponse(response);
 }
 
@@ -716,8 +717,6 @@ export const API = {
     addStock,
     getAllStocks,
     getStockById,
-    updateStock,
-    deleteStock,
 
     // Stocks ALIASES
     getStocks: getAllStocks,
@@ -731,6 +730,8 @@ export const API = {
     getLoanById,
     updateLoan,
     deleteLoan,
+    getCustomerLoanPayments,
+    payCustomerLoan,
 
     // Loans ALIASES
     getLoans: getAllLoans,

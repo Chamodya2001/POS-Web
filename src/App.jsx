@@ -24,6 +24,7 @@ import CategoriesPage from './pages/CategoriesPage';
 import StockHistoryPage from './pages/StockHistoryPage';
 import EmployeesPage from './pages/EmployeesPage';
 import UserProfilePage from './pages/UserProfilePage';
+import { LanguageProvider } from './context/LanguageContext';
 
 const AppContent = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -31,6 +32,7 @@ const AppContent = () => {
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [selectedStockId, setSelectedStockId] = useState(null);
   const { user } = useAuth();
   const [lastUserRole, setLastUserRole] = React.useState(null);
 
@@ -60,8 +62,8 @@ const AppContent = () => {
   // If logged in, show app layout
   return (
     <Layout activeTab={activeTab} onTabChange={setActiveTab}>
-      {activeTab === 'pos' && user?.role !== 'super_admin' && <POSPage />}
-      {activeTab === 'dashboard' && <Dashboard />}
+      {activeTab === 'pos' && <POSPage />}
+      {activeTab === 'dashboard' && <Dashboard onNavigate={setActiveTab} />}
       {activeTab === 'orders' && user?.role !== 'admin' && <OrdersPage />}
       {activeTab === 'customers' && (
         <CustomersPage
@@ -114,13 +116,17 @@ const AppContent = () => {
       {activeTab === 'stock' && (
         <StockManagementPage
           onAddStock={() => setActiveTab('add-stock')}
-          onViewHistory={() => setActiveTab('stock-history')}
+          onViewHistory={(id) => {
+            setSelectedStockId(id);
+            setActiveTab('stock-history');
+          }}
         />
       )}
 
       {activeTab === 'stock-history' && (
         <StockHistoryPage
           onBack={() => setActiveTab('stock')}
+          productId={selectedStockId}
         />
       )}
 
@@ -168,13 +174,15 @@ const AppContent = () => {
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <CartProvider>
-          <ProductProvider>
-            <AppContent />
-          </ProductProvider>
-        </CartProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <CartProvider>
+            <ProductProvider>
+              <AppContent />
+            </ProductProvider>
+          </CartProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

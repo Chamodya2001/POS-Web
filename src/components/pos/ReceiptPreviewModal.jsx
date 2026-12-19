@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Printer, X, CheckCircle2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { generateReceiptHtml } from '../../utils/printReceipt';
 
 const ReceiptPreviewModal = ({ isOpen, onClose, orderData }) => {
@@ -28,7 +28,7 @@ const ReceiptPreviewModal = ({ isOpen, onClose, orderData }) => {
         <AnimatePresence>
             {isOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 20 }}
@@ -88,7 +88,7 @@ const ReceiptPreviewModal = ({ isOpen, onClose, orderData }) => {
                                 {printing ? 'Printing...' : 'Print Bill'}
                             </button>
                         </div>
-                    </motion.div>
+                    </Motion.div>
                 </div>
             )}
         </AnimatePresence>

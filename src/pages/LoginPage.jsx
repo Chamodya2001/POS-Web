@@ -6,7 +6,7 @@ import {
     User, LayoutDashboard, BarChart3, Users,
     Globe, Sparkles, KeyRound
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 
 export default function LoginPage({ onBack }) {
@@ -14,12 +14,9 @@ export default function LoginPage({ onBack }) {
     const [view, setView] = useState('login');
     const [role, setRole] = useState('admin');
 
-    // Form states - Admin matches the casior.casior table email found in DB
-    const [email, setEmail] = useState('Lakshanumayanha6789@gmail.com');
-    const [password, setPassword] = useState('admin');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
 
     // UI states
     const [error, setError] = useState('');
@@ -27,16 +24,10 @@ export default function LoginPage({ onBack }) {
 
     const { login } = useAuth();
 
-    // Reset fields when switching roles
+    // Never prefill credentials when switching roles.
     useEffect(() => {
-        if (role === 'admin') {
-            setEmail('Lakshanumayanha6789@gmail.com');
-            setPassword('admin');
-        } else {
-            // Updated to match actual database record for Super Admin
-            setEmail('kd@2026');
-            setPassword('superadmin');
-        }
+        setEmail('');
+        setPassword('');
     }, [role]);
 
     const handleLogin = async (e) => {
@@ -58,11 +49,8 @@ export default function LoginPage({ onBack }) {
     const handleForgotSubmit = async (e) => {
         e.preventDefault();
         setError('');
-        setLoading(true);
-        setTimeout(() => {
-            setLoading(false);
-            setView('otp');
-        }, 1500);
+        setLoading(false);
+        setError('Password reset is not configured. Please contact your system administrator.');
     };
 
     const handleOtpSubmit = async (e) => {
@@ -77,27 +65,6 @@ export default function LoginPage({ onBack }) {
             }
             setView('reset-password');
         }, 1200);
-    };
-
-    const handleResetSubmit = async (e) => {
-        e.preventDefault();
-        setError('');
-
-        if (newPassword !== confirmPassword) {
-            setError('Passwords do not match');
-            return;
-        }
-
-        if (newPassword.length < 8) {
-            setError('Security protocol requires at least 8 characters');
-            return;
-        }
-
-        setLoading(true);
-        setTimeout(() => {
-            setLoading(false);
-            setView('reset-success');
-        }, 1500);
     };
 
     const handleOtpChange = (index, value) => {
@@ -132,7 +99,7 @@ export default function LoginPage({ onBack }) {
 
                 {/* Content */}
                 <div className="relative z-10 h-full flex flex-col justify-between">
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         className="flex items-center gap-4 text-white"
@@ -144,10 +111,10 @@ export default function LoginPage({ onBack }) {
                             <span className="text-2xl font-black tracking-tighter uppercase leading-none">Loop<span className="text-blue-500">POS</span></span>
                             <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] mt-1">Enterprise Solution</span>
                         </div>
-                    </motion.div>
+                    </Motion.div>
 
                     <div className="space-y-10 max-w-xl">
-                        <motion.div
+                        <Motion.div
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
@@ -165,9 +132,9 @@ export default function LoginPage({ onBack }) {
                             <p className="text-slate-400 text-xl leading-relaxed font-medium">
                                 Professional point-of-sale management for modern commerce. Scalable, secure, and designed for high-performance retail operations.
                             </p>
-                        </motion.div>
+                        </Motion.div>
 
-                        <motion.div
+                        <Motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.4 }}
@@ -185,7 +152,7 @@ export default function LoginPage({ onBack }) {
                                     <span className="text-slate-500 text-[11px] font-black uppercase tracking-widest group-hover:text-slate-300 transition-colors">{item.label}</span>
                                 </div>
                             ))}
-                        </motion.div>
+                        </Motion.div>
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold uppercase tracking-widest border-t border-white/5 pt-10">
@@ -220,7 +187,7 @@ export default function LoginPage({ onBack }) {
 
                 <div className="w-full max-w-md space-y-10 relative">
                     <div className="space-y-3">
-                        <motion.div
+                        <Motion.div
                             key={view}
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
@@ -240,7 +207,7 @@ export default function LoginPage({ onBack }) {
                                 {view === 'reset-password' && 'Define a new secure access key.'}
                                 {view === 'reset-success' && 'Security credentials updated successfully.'}
                             </p>
-                        </motion.div>
+                        </Motion.div>
                     </div>
 
                     {/* VIEW: LOGIN */}
@@ -275,7 +242,7 @@ export default function LoginPage({ onBack }) {
                             <form onSubmit={handleLogin} className="space-y-6">
                                 <AnimatePresence mode="wait">
                                     {error && (
-                                        <motion.div
+                                        <Motion.div
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: 'auto' }}
                                             exit={{ opacity: 0, height: 0 }}
@@ -283,7 +250,7 @@ export default function LoginPage({ onBack }) {
                                         >
                                             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                                             <span className="font-semibold">{error}</span>
-                                        </motion.div>
+                                        </Motion.div>
                                     )}
                                 </AnimatePresence>
 
@@ -352,7 +319,7 @@ export default function LoginPage({ onBack }) {
 
                     {/* VIEW: FORGOT PASSWORD */}
                     {view === 'forgot' && (
-                        <motion.div
+                        <Motion.div
                             initial={{ opacity: 0, x: 20 }}
                             animate={{ opacity: 1, x: 0 }}
                             className="space-y-8"
@@ -389,12 +356,12 @@ export default function LoginPage({ onBack }) {
                                     <ArrowLeft className="w-3 h-3" /> Back to Authorization
                                 </button>
                             </form>
-                        </motion.div>
+                        </Motion.div>
                     )}
 
                     {/* VIEW: OTP */}
                     {view === 'otp' && (
-                        <motion.div
+                        <Motion.div
                             initial={{ opacity: 0, x: 20 }}
                             animate={{ opacity: 1, x: 0 }}
                             className="space-y-10"
@@ -434,7 +401,7 @@ export default function LoginPage({ onBack }) {
                                     </button>
                                 </div>
                             </form>
-                        </motion.div>
+                        </Motion.div>
                     )}
 
                     {/* VIEW: RESET SUCCESS */}
@@ -458,21 +425,21 @@ export default function LoginPage({ onBack }) {
                         </div>
                     )}
 
-                    {/* High-End Quick Access Controls */}
+                    {/* Role selection */}
                     <div className="pt-12 border-t border-slate-900 flex flex-col items-center gap-4">
-                        <span className="text-[10px] font-black text-slate-700 uppercase tracking-[0.25em]">Automated Selection</span>
+                        <span className="text-[10px] font-black text-slate-700 uppercase tracking-[0.25em]">Sign in as</span>
                         <div className="flex gap-3">
                             <button
-                                onClick={() => { setRole('admin'); setView('login'); setEmail('Lakshanumayanha6789@gmail.com'); setPassword('admin'); }}
+                                onClick={() => { setRole('admin'); setView('login'); }}
                                 className="px-5 py-2.5 rounded-xl bg-slate-900/50 hover:bg-blue-600/10 text-[9px] font-black text-slate-500 hover:text-blue-400 uppercase tracking-widest transition-all border border-slate-800 hover:border-blue-500/30"
                             >
-                                <span className="opacity-50 mr-2">/</span> Load Staff (Casior)
+                                <span className="opacity-50 mr-2">/</span> Staff
                             </button>
                             <button
-                                onClick={() => { setRole('super_admin'); setView('login'); setEmail('kd@2026'); setPassword('superadmin'); }}
+                                onClick={() => { setRole('super_admin'); setView('login'); }}
                                 className="px-5 py-2.5 rounded-xl bg-slate-900/50 hover:bg-indigo-600/10 text-[9px] font-black text-slate-500 hover:text-indigo-400 uppercase tracking-widest transition-all border border-slate-800 hover:border-indigo-500/30"
                             >
-                                <span className="opacity-50 mr-2">/</span> Load SuperAdmin
+                                <span className="opacity-50 mr-2">/</span> Owner
                             </button>
                         </div>
                     </div>

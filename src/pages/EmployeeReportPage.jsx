@@ -120,10 +120,12 @@ const SalesReportCard = ({ label, value, trend, icon: Icon, isDarkMode }) => (
                 'p-3 rounded-lg',
                 isDarkMode ? 'bg-slate-700' : 'bg-slate-100'
             )}>
-                <Icon className={clsx(
-                    'w-6 h-6',
-                    isDarkMode ? 'text-slate-300' : 'text-slate-600'
-                )} />
+                {React.createElement(Icon, {
+                    className: clsx(
+                        'w-6 h-6',
+                        isDarkMode ? 'text-slate-300' : 'text-slate-600'
+                    )
+                })}
             </div>
         </div>
     </div>
@@ -353,6 +355,7 @@ export default function EmployeeReportPage() {
     const [employees, setEmployees] = useState([]);
     const [selectedEmployee, setSelectedEmployee] = useState(null);
     const [selectedPeriod, setSelectedPeriod] = useState('monthly');
+    const [historySearchQuery, setHistorySearchQuery] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [salesData, setSalesData] = useState(null);
@@ -374,7 +377,7 @@ export default function EmployeeReportPage() {
             }
         };
         fetchEmployees();
-    }, []);
+    }, [user?.candidate_id]);
 
     // Update sales data when employee changes
     useEffect(() => {
@@ -440,6 +443,11 @@ export default function EmployeeReportPage() {
             return true;
         })
         : [];
+
+    const filteredHistoryData = currentHistoryData.filter(item =>
+        [item.id, item.date, item.customer, item.payment, item.total]
+            .some(value => String(value ?? '').toLowerCase().includes(historySearchQuery.toLowerCase()))
+    );
 
     // Calculate totals
     const calculateTotals = () => {
@@ -874,17 +882,14 @@ export default function EmployeeReportPage() {
                                                         <input
                                                             type="text"
                                                             placeholder="Search history..."
+                                                            value={historySearchQuery}
+                                                            onChange={(event) => setHistorySearchQuery(event.target.value)}
                                                             className={clsx(
                                                                 "w-full pl-10 pr-4 py-2 rounded-lg border text-sm outline-none transition-all",
                                                                 isDarkMode
                                                                     ? "bg-slate-900 border-slate-700 text-white focus:border-blue-500"
                                                                     : "bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500"
                                                             )}
-                                                            onChange={(e) => {
-                                                                const val = e.target.value.toLowerCase();
-                                                                // We can filter currentHistoryData locally for display
-                                                                // But for now just adding the UI element to show it's possible
-                                                            }}
                                                         />
                                                     </div>
                                                 )}
@@ -892,7 +897,7 @@ export default function EmployeeReportPage() {
 
                                             {selectedPeriod === 'history' ? (
                                                 <TransactionsHistoryTable
-                                                    data={currentHistoryData}
+                                                    data={filteredHistoryData}
                                                     isDarkMode={isDarkMode}
                                                 />
                                             ) : (

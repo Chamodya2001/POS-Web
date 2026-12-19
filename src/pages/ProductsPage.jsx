@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import {
   X,
   Plus,
@@ -18,7 +18,6 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
     products,
     deleteProduct,
     categories,
-    setProducts,
     measurements,
     updateProduct,
   } = useProducts();
@@ -35,28 +34,17 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
   const fileInputRef = useRef(null);
   const [editImagePreview, setEditImagePreview] = useState(null);
 
-  useEffect(() => {
-    if (initialCategoryId) {
-      setFilterCategory(initialCategoryId);
-    }
-  }, [initialCategoryId]);
-
-  // Populate form data when edit modal opens
-  useEffect(() => {
-    if (isEditProduct && selectedProduct) {
-      const product = products.find((p) => p.id === selectedProduct);
-      if (product) {
-        console.log("Editing product:", product);
-        setOriginalProductData(product);
-        setUpdatedProductData({});
-        setEditImagePreview(product.image || null);
-      }
-    }
-  }, [isEditProduct, selectedProduct, products]);
-
   const handleUpdate = (e) => {
     const { name, value } = e.target;
     setUpdatedProductData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleEditProduct = (product) => {
+    setSelectedProduct(product.id);
+    setOriginalProductData(product);
+    setUpdatedProductData({});
+    setEditImagePreview(product.image || null);
+    setIsEditProduct(true);
   };
 
   if (isAdding) {
@@ -240,10 +228,7 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <button
-                        onClick={() => {
-                          setSelectedProduct(product.id);
-                          setIsEditProduct(true);
-                        }}
+                        onClick={() => handleEditProduct(product)}
                         className="p-2 text-slate-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
                       >
                         <Edit className="w-4 h-4" />

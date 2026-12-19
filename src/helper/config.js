@@ -1,6 +1,9 @@
 // config.js
 const config = {
-  pos_api_url:'http://localhost:5005',  
+  pos_api_url:
+    import.meta.env.VITE_POS_API_URL ||
+    import.meta.env.VITE_OAT_API_URL ||
+    'http://localhost:5005',
 
   azure_ad_config: {
     apis: {

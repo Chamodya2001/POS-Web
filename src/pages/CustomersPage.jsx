@@ -1,15 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Search, Plus, Filter, Mail, Phone, MoreHorizontal, ShoppingBag, Star, Calendar, MapPin, Grid, List, Trash2, CheckCircle2, XCircle, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useProducts } from '../context/ProductContext';
 import { API } from '../services/appService';
+import { getCustomerOrderMetrics } from '../utils/customerMetrics';
 
 
 
-const sendCustomerMessage = async (user, customerId, customerName, customerEmail, customerPhone, customerLoan, onNotify) => {
+const sendCustomerMessage = async (user, customerName, customerEmail, customerLoan, onNotify) => {
     
     if (!user) {
         console.error("User not authenticated. Cannot send message.");
         onNotify?.('error', 'User not authenticated. Cannot send message.');
+        return;
+    }
+
+    if (!customerEmail) {
+        onNotify?.('error', 'This customer does not have an email address.');
         return;
     }
 
@@ -63,7 +70,7 @@ const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNo
 
         setIsSending(true);
         try {
-            await sendCustomerMessage(user, customer.id, customer.name, customer.email, customer.phone, customer.loan, onNotify);
+            await sendCustomerMessage(user, customer.name, customer.email, customer.loan, onNotify);
         } finally {
             setIsSending(false);
         }
@@ -109,12 +116,22 @@ const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNo
 
             <div className="grid grid-cols-2 gap-3 w-full mb-4">
                 <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                    <p className="text-xs text-slate-400 mb-1">Orders</p>
-                    <p className="font-semibold text-slate-700">{customer.orders}</p>
+                    <p className="text-xs text-slate-400 mb-1">Spent</p>
+                    <p className="text-xs font-medium text-slate-500">RS</p>
+                    <p className="break-all text-base font-bold text-primary-600" title={`RS ${customer.spent.toFixed(2)}`}>
+                        {customer.spent.toFixed(2)}
+                    </p>
                 </div>
                 <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                    <p className="text-xs text-slate-400 mb-1">Spent</p>
-                    <p className="font-semibold text-primary-600">RS {customer.spent.toLocaleString()}</p>
+                    <p className="text-xs text-slate-400 mb-1">Loan balance</p>
+                    <p className="text-xs font-medium text-slate-500">RS</p>
+                    <p className={`break-all text-base font-bold ${customer.loan > 0 ? 'text-red-600' : 'text-slate-700'}`} title={`RS ${customer.loan.toFixed(2)}`}>
+                        {customer.loan.toFixed(2)}
+                    </p>
+                </div>
+                <div className="col-span-2 flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                    <p className="text-xs text-slate-500">Orders</p>
+                    <p className="font-semibold text-slate-700">{customer.orders}</p>
                 </div>
             </div>
 
@@ -122,8 +139,9 @@ const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNo
                 <button 
                 className="flex-1 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 active:bg-slate-100 active:scale-[0.98] text-sm font-medium transition-all duration-150 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 disabled:opacity-60 disabled:cursor-not-allowed"
                 onClick={handleSendMessageClick}
-                disabled={isSending}>
-                 <Mail className={`w-4 h-4 ${isSending ? 'animate-pulse' : ''}`} /> {isSending ? 'Sending...' : 'Message'}
+                disabled={isSending || !customer.email}
+                title={customer.email ? 'Send an email' : 'Add an email address to this customer first'}>
+                 <Mail className={`w-4 h-4 ${isSending ? 'animate-pulse' : ''}`} /> {isSending ? 'Sending...' : 'Email'}
                 </button>
                 <button
                     onClick={() => onViewProfile(customer.id)}
@@ -140,10 +158,17 @@ const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNo
 
 export default function CustomersPage({ onAddCustomer, onViewProfile }) {
     const { user } = useAuth();
+    const { candidateAllData } = useProducts();
     const canDelete = user?.role !== 'admin';
     const [viewMode, setViewMode] = useState('grid');
     const [customers, setCustomers] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState('All Customers');
+    const [purchaseFilter, setPurchaseFilter] = useState('all');
+    const [loanFilter, setLoanFilter] = useState('all');
+    const [sortBy, setSortBy] = useState('name');
     const [notification, setNotification] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState({ show: false, customerId: null, customerName: null });
     const [isDeleting, setIsDeleting] = useState(false);
@@ -164,10 +189,11 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
 
     useEffect(() => {
         const fetchCustomers = async () => {
+            setLoading(true);
+            setError('');
             try {
                 const data = await API.getCustomers(user?.candidate_id);
-                if (data.success && data.data.length > 0) {
-                    // Map API fields to match the UI component's expected fields
+                if (data.success && Array.isArray(data.data)) {
                     const mappedData = data.data.map(c => ({
                         id: c.customer_id,
                         name: `${c.first_name} ${c.last_name || ''}`,
@@ -175,59 +201,35 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                         phone: c.phone_number,
                         orders: 0,
                         spent: 0,
-                        loan: c.loan_balance,
+                        loan: Number(c.loan_balance) || 0,
                         status: c.status_id === 1 ? 'Active' : 'Inactive',
                         avatar: `https://ui-avatars.com/api/?name=${c.first_name}+${c.last_name}&background=random`
                     }));
                     setCustomers(mappedData);
                 } else {
-                    // Fallback Demo Data
-                    setCustomers([
-                        {
-                            id: 1,
-                            name: 'Alex Morgan',
-                            email: 'alex.m@example.com',
-                            phone: '+1 (555) 123-4567',
-                            orders: 12,
-                            spent: 1240.50,
-                            loan: 150.75,
-                            status: 'Active',
-                            avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=100'
-                        },
-                        {
-                            id: 2,
-                            name: 'Sarah Wilson',
-                            email: 'sarah.w@example.com',
-                            phone: '+1 (555) 987-6543',
-                            orders: 5,
-                            spent: 450.20,
-                            loan: 0.00,
-                            status: 'Active',
-                            avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100'
-                        },
-                        {
-                            id: 3,
-                            name: 'James Doe',
-                            email: 'james.d@example.com',
-                            phone: '+1 (555) 456-7890',
-                            orders: 24,
-                            spent: 3400.00,
-                            loan: 1240.00,
-                            status: 'Active',
-                            avatar: 'https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&q=80&w=100'
-                        }
-                    ]);
+                    throw new Error(data.message || 'Unable to load customers.');
                 }
 
             } catch (err) {
                 console.error("Failed to fetch customers", err);
+                setError(err.message || 'Unable to load customers. Please try again.');
             } finally {
                 setLoading(false);
             }
         };
 
         fetchCustomers();
-    }, []);
+    }, [user?.candidate_id]);
+
+    const customersWithMetrics = useMemo(() => customers.map((customer) => {
+        const metrics = getCustomerOrderMetrics(candidateAllData?.orders, customer.id);
+        return {
+            ...customer,
+            orders: metrics.orderCount,
+            spent: metrics.spent,
+            lastOrderAt: metrics.lastOrderAt,
+        };
+    }), [candidateAllData?.orders, customers]);
 
     const handleDelete = (id) => {
         if (!canDelete) return;
@@ -247,7 +249,7 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
         
         setIsDeleting(true);
         try {
-            const res = await API.deleteCustomer(deleteConfirm.customerId);
+            await API.deleteCustomer(deleteConfirm.customerId);
             
             setCustomers(prev => prev.filter(c => c.id !== deleteConfirm.customerId));
             showNotification('success', `Customer "${deleteConfirm.customerName}" deleted successfully!`);
@@ -263,6 +265,34 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
     const cancelDelete = () => {
         setDeleteConfirm({ show: false, customerId: null, customerName: null });
     };
+
+    const filteredCustomers = useMemo(() => {
+        const normalizedSearch = searchTerm.trim().toLowerCase();
+        const filtered = customersWithMetrics.filter((customer) =>
+            (statusFilter === 'All Customers' || customer.status === statusFilter) &&
+            (purchaseFilter === 'all' ||
+                (purchaseFilter === 'purchased' ? customer.orders > 0 : customer.orders === 0)) &&
+            (loanFilter === 'all' ||
+                (loanFilter === 'outstanding' ? customer.loan > 0 : customer.loan <= 0)) &&
+            [customer.name, customer.email, customer.phone]
+                .some((value) => (value || '').toLowerCase().includes(normalizedSearch))
+        );
+
+        return filtered.sort((left, right) => {
+            if (sortBy === 'spent') return right.spent - left.spent;
+            if (sortBy === 'orders') return right.orders - left.orders;
+            if (sortBy === 'loan') return right.loan - left.loan;
+            if (sortBy === 'recent') {
+                return new Date(right.lastOrderAt || 0).getTime() - new Date(left.lastOrderAt || 0).getTime();
+            }
+            return left.name.localeCompare(right.name);
+        });
+    }, [customersWithMetrics, loanFilter, purchaseFilter, searchTerm, sortBy, statusFilter]);
+
+    const filteredTotals = useMemo(() => filteredCustomers.reduce((totals, customer) => ({
+        spent: totals.spent + customer.spent,
+        loan: totals.loan + (Number(customer.loan) || 0),
+    }), { spent: 0, loan: 0 }), [filteredCustomers]);
 
     return (
         <div className="p-2 max-w-[1200px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -367,6 +397,21 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                 </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Customers shown</p>
+                    <p className="mt-1 text-xl font-bold text-slate-800">{filteredCustomers.length}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Purchase value</p>
+                    <p className="mt-1 text-xl font-bold text-primary-600">RS {filteredTotals.spent.toFixed(2)}</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Outstanding loans</p>
+                    <p className="mt-1 text-xl font-bold text-red-600">RS {filteredTotals.loan.toFixed(2)}</p>
+                </div>
+            </div>
+
             {/* Filters */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="relative w-full md:w-96">
@@ -374,28 +419,58 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                     <input
                         type="text"
                         placeholder="Search customers..."
+                        value={searchTerm}
+                        onChange={(event) => setSearchTerm(event.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
                     />
                 </div>
                 <div className="flex gap-3 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
-                    {['All Customers', 'VIP', 'New', 'Inactive'].map(filter => (
-                        <button key={filter} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 bg-white whitespace-nowrap transition-all">
+                    {['All Customers', 'Active', 'Inactive'].map(filter => (
+                        <button key={filter} onClick={() => setStatusFilter(filter)} className={`px-4 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-all ${statusFilter === filter ? 'border-primary-500 bg-primary-50 text-primary-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300 bg-white'}`}>
                             {filter}
                         </button>
                     ))}
                 </div>
+                <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                    <label className="sr-only" htmlFor="customer-purchase-filter">Purchase activity</label>
+                    <select id="customer-purchase-filter" value={purchaseFilter} onChange={(event) => setPurchaseFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                        <option value="all">All purchase activity</option>
+                        <option value="purchased">Has purchases</option>
+                        <option value="none">No purchases</option>
+                    </select>
+                    <label className="sr-only" htmlFor="customer-loan-filter">Loan status</label>
+                    <select id="customer-loan-filter" value={loanFilter} onChange={(event) => setLoanFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                        <option value="all">All loan balances</option>
+                        <option value="outstanding">Has outstanding loan</option>
+                        <option value="cleared">No outstanding loan</option>
+                    </select>
+                    <label className="sr-only" htmlFor="customer-sort">Sort customers</label>
+                    <select id="customer-sort" value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                        <option value="name">Sort: Name</option>
+                        <option value="spent">Sort: Purchase value</option>
+                        <option value="orders">Sort: Order count</option>
+                        <option value="loan">Sort: Loan balance</option>
+                        <option value="recent">Sort: Recent purchase</option>
+                    </select>
+                </div>
             </div>
+
+            {error && (
+                <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                </div>
+            )}
 
             {loading ? (
                 <div className="flex justify-center p-12">
                     <div className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
             ) : viewMode === 'grid' ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {customers.map(customer => (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {filteredCustomers.map(customer => (
                         <CustomerCard key={customer.id} customer={customer} onViewProfile={onViewProfile} onDelete={handleDelete} canDelete={canDelete} user={user} onNotify={showNotification} />
                     ))}
-                    {customers.length === 0 && (
+                    {filteredCustomers.length === 0 && (
                         <div className="col-span-full text-center py-20 bg-white rounded-3xl border border-dashed border-slate-200">
                             <p className="text-slate-500 font-medium">No customers found.</p>
                         </div>
@@ -408,17 +483,19 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                             <tr className="bg-slate-50/50 border-b border-slate-100 text-xs uppercase text-slate-500 font-semibold tracking-wider">
                                 <th className="py-4 px-6">Customer</th>
                                 <th className="py-4 px-6">Contact</th>
+                                <th className="py-4 px-6">Orders</th>
+                                <th className="py-4 px-6">Spent</th>
                                 <th className="py-4 px-6">Loan Balance</th>
                                 <th className="py-4 px-6">Status</th>
                                 <th className="py-4 px-6 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50">
-                            {customers.map(customer => (
+                            {filteredCustomers.map(customer => (
                                 <tr key={customer.id} className="hover:bg-slate-50/80 transition-colors">
                                     <td className="py-4 px-6">
                                         <div className="flex items-center gap-3">
-                                            <img src={customer.avatar} className="w-10 h-10 rounded-full object-cover" />
+                                            <img src={customer.avatar} alt="" className="w-10 h-10 rounded-full object-cover" />
                                             <span className="font-medium text-slate-800">{customer.name}</span>
                                         </div>
                                     </td>
@@ -428,6 +505,8 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                                             <span className="text-xs opacity-70">{customer.phone}</span>
                                         </div>
                                     </td>
+                                    <td className="py-4 px-6 text-sm font-medium text-slate-700">{customer.orders}</td>
+                                    <td className="py-4 px-6 text-sm font-semibold text-primary-600">RS {customer.spent.toFixed(2)}</td>
                                     <td className="py-4 px-6 text-sm font-bold text-red-600">RS {parseFloat(customer.loan || 0).toFixed(2)}</td>
                                     <td className="py-4 px-6">
                                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${customer.status === 'Active' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-slate-50 text-slate-600 border-slate-100'}`}>
@@ -463,7 +542,7 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                         </tbody>
                     </table>
                     {/* ... rest of the table ... */}
-                    {customers.length === 0 && (
+                    {filteredCustomers.length === 0 && (
                         <div className="text-center py-20">
                             <p className="text-slate-500 font-medium">No customers found.</p>
                         </div>

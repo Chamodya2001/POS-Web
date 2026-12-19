@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     X, Save, Package, Building2,
     Calendar, Plus, Minus, DollarSign,
@@ -8,9 +8,11 @@ import { API } from '../services/appService';
 
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSuccess }) {
     const { user } = useAuth();
+    const { t } = useLanguage();
 
     const [loading, setLoading] = useState(false);
     const [suppliers, setSuppliers] = useState([]);
@@ -25,6 +27,22 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
         note: ''
     });
 
+    const fetchSuppliers = useCallback(async () => {
+        try {
+            const data = await API.getSuppliers(user?.candidate_id);
+            if (data.success && data.data) {
+                console.log("StockUpdateModal [V2.0] RAW Suppliers:", data.data);
+                const mappedSuppliers = data.data.map(s => ({
+                    supplier_id: s.suplier_id || s.supplier_id || s.id,
+                    name: s.company_name || s.name || 'Unnamed'
+                }));
+                setSuppliers(mappedSuppliers);
+            }
+        } catch (err) {
+            console.error("Failed to fetch suppliers", err);
+        }
+    }, [user?.candidate_id]);
+
     useEffect(() => {
         if (isOpen) {
             fetchSuppliers();
@@ -37,30 +55,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
             }
             setMessage({ type: '', text: '' });
         }
-    }, [isOpen, item]);
-
-    const fetchSuppliers = async () => {
-        try {
-            const data = await API.getSuppliers(user?.candidate_id);
-            if (data.success && data.data) {
-                console.log("StockUpdateModal [V2.0] RAW Suppliers:", data.data);
-                const mappedSuppliers = data.data.map(s => ({
-                    supplier_id: s.suplier_id || s.supplier_id || s.id,
-                    name: s.company_name || s.name || 'Unnamed'
-                }));
-                setSuppliers(mappedSuppliers);
-            } else {
-                // Demo fallback
-                setSuppliers([
-                    { supplier_id: 1, name: 'Global Tech Solutions' },
-                    { supplier_id: 2, name: 'Eco Packaging Co.' },
-                    { supplier_id: 3, name: 'NextGen Electronics' }
-                ]);
-            }
-        } catch (err) {
-            console.error("Failed to fetch suppliers", err);
-        }
-    };
+    }, [fetchSuppliers, isOpen, item]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -68,38 +63,29 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
 
         try {
             const quantityChange = parseFloat(formData.quantity_change) || 0;
-            const finalQuantityChange = formData.type === 'add' ? quantityChange : -quantityChange;
+            const response = await API.addStock({
+                candidate_id: user.candidate_id,
+                casior_id: user.casior_id || null,
+                item_id: Number(item.id),
+                suplier_id: formData.supplier_id ? Number(formData.supplier_id) : null,
+                movement_type: formData.type === 'add' ? 'in' : 'out',
+                quantity: quantityChange,
+                unit_price: Number(formData.unit_price) || item.buyingPrice || 0,
+                received_date: formData.date,
+                note: formData.note,
+            });
 
-            const supplierName = suppliers.find(s => s.supplier_id === parseInt(formData.supplier_id))?.name || 'Manual Adjustment';
-            
-            const payload = {
-                current_quantity: (item.currentStock || 0) + finalQuantityChange,
-                stoke_price: parseFloat(formData.unit_price) || item.buyingPrice || 0,
-                stoke_ubdate_date: formData.date,
-                latest_supplier: supplierName,
-                // These are for history/tracking (to be handled by backend if routes exist)
-                suplier_id: parseInt(formData.supplier_id) || null,
-            };
-
-            const response = await API.updateItem(item.id, payload);
-
-            if (response.success || response) {
+            if (response.success) {
                 setMessage({ type: 'success', text: 'Inventory updated successfully!' });
                 setTimeout(() => {
                     onUpdateSuccess();
                     onClose();
                 }, 1500);
             } else {
-                throw new Error("Update failed");
+                throw new Error(response.message || "Update failed");
             }
         } catch (err) {
-            console.error(err);
-            // Demo Success for safety
-            setMessage({ type: 'success', text: 'Update recorded (Demo Mode)' });
-            setTimeout(() => {
-                onUpdateSuccess();
-                onClose();
-            }, 1500);
+            setMessage({ type: 'error', text: err.message || 'Inventory update failed.' });
         } finally {
             setLoading(false);
         }
@@ -155,7 +141,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                                             formData.type === 'add' ? "bg-white dark:bg-slate-700 text-primary-600 shadow-sm" : "text-slate-500"
                                         )}
                                     >
-                                        <Plus className="w-4 h-4" /> Stock In
+                                        <Plus className="w-4 h-4" /> {t('Stock In')}
                                     </button>
                                     <button
                                         type="button"
@@ -165,7 +151,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                                             formData.type === 'subtract' ? "bg-white dark:bg-slate-700 text-red-600 shadow-sm" : "text-slate-500"
                                         )}
                                     >
-                                        <Minus className="w-4 h-4" /> Stock Out
+                                        <Minus className="w-4 h-4" /> {t('Stock Out')}
                                     </button>
                                 </div>
                             </div>
@@ -266,7 +252,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                             className="flex-1 py-4 bg-primary-600 text-white rounded-2xl font-bold shadow-xl shadow-primary-500/20 hover:bg-primary-500 transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-                            Update Inventory
+                            {t('Update Stock Level')}
                         </button>
                     </div>
                 </form>

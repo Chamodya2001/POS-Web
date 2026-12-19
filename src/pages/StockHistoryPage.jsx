@@ -1,56 +1,90 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-    History, ArrowLeft, Search, Filter,
+    History, ArrowLeft, Search,
     Download, TrendingUp, TrendingDown,
     Calendar, User, Package, Building2,
     CheckCircle2, AlertCircle, RefreshCw
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
 
 import { API } from '../services/appService';
+import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function StockHistoryPage({ onBack, productId = null }) {
-    const { theme } = useTheme();
-    const isDarkMode = theme === 'dark';
+    const { user } = useAuth();
+    const { t } = useLanguage();
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [movementType, setMovementType] = useState('all');
+    const [dateFrom, setDateFrom] = useState('');
     const [history, setHistory] = useState([]);
 
+    const fetchHistory = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const data = await API.getStocks(user?.candidate_id);
+            if (!data.success) throw new Error(data.message || 'Failed to load stock history.');
+            setHistory(data.data.map(s => ({
+                id: `TX-${s.stock_id}`,
+                productId: s.item_id,
+                item_name: s.item_name || 'Unknown Item',
+                type: s.movement_type === 'in' ? 'Addition' : s.movement_type === 'sale' ? 'Sale' : 'Removal',
+                quantity: s.quantity_change || 0,
+                unit_price: s.unit_price || 0,
+                total: Math.abs(s.quantity_change || 0) * (s.unit_price || 0),
+                supplier: s.supplier_name || s.suplier_name || '-',
+                user: s.casior_id ? `Staff ${s.casior_id}` : 'System',
+                date: s.created_at,
+                status: 'Completed',
+            })));
+        } catch (err) {
+            console.error('Failed to fetch stock history', err);
+            setError(err.message || 'Failed to load stock history.');
+        } finally {
+            setLoading(false);
+        }
+    }, [user?.candidate_id]);
+
     useEffect(() => {
-        const fetchHistory = async () => {
-            try {
-                const data = await API.getStocks();
-                if (data && data.success) {
-                    const formatted = data.data.map(s => ({
-                        id: `TX-${s.stock_id}`,
-                        item_name: s.item_name || 'Unknown Item',
-                        type: 'Addition', // Assuming stock entries are additions
-                        quantity: s.quantity || 0,
-                        unit_price: s.stoke_price || 0,
-                        total: (s.quantity || 0) * (s.stoke_price || 0),
-                        supplier: s.suplier_name || '-',
-                        user: 'Admin', // Static for now as API might not provide user info per stock
-                        date: s.created_at,
-                        status: 'Completed'
-                    }));
-                    setHistory(formatted);
-                }
-            } catch (err) {
-                console.error("Failed to fetch stock history", err);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchHistory();
-    }, []);
+    }, [fetchHistory]);
 
 
-    const filteredHistory = history.filter(h =>
-        (h.item_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (h.id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (h.supplier || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredHistory = history.filter((item) => {
+        const matchesProduct = !productId || String(item.productId) === String(productId);
+        const matchesType = movementType === 'all' || item.type === movementType;
+        const matchesDate = !dateFrom || (item.date || '').slice(0, 10) >= dateFrom;
+        const query = searchTerm.toLowerCase();
+        const matchesSearch = [item.item_name, item.id, item.supplier]
+            .some(value => (value || '').toLowerCase().includes(query));
+        return matchesProduct && matchesType && matchesDate && matchesSearch;
+    });
+
+    const exportHistory = () => {
+        const rows = [
+            ['Transaction', 'Date', 'Item', 'Type', 'Quantity', 'Unit Price', 'Total', 'Supplier'],
+            ...filteredHistory.map(item => [
+                item.id,
+                item.date || '',
+                item.item_name,
+                item.type,
+                item.quantity,
+                item.unit_price,
+                item.total,
+                item.supplier,
+            ]),
+        ];
+        const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'stock-history.csv';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    };
 
     if (loading) {
         return <div className="p-8 text-center text-slate-500">Loading stock history...</div>;
@@ -70,17 +104,17 @@ export default function StockHistoryPage({ onBack, productId = null }) {
                     </button>
                     <div>
                         <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                            <History className="w-7 h-7 text-primary-600" /> Stock Transaction History
+                            <History className="w-7 h-7 text-primary-600" /> {t('Stock Transaction History')}
                         </h1>
                         <p className="text-sm text-slate-500 dark:text-slate-400">Detailed log of all inventory movements and adjustments.</p>
                     </div>
                 </div>
                 <div className="flex gap-3">
-                    <button className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 rounded-xl text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
-                        <Download className="w-4 h-4" /> Export CSV
+                    <button onClick={exportHistory} disabled={filteredHistory.length === 0} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 rounded-xl text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm disabled:opacity-50">
+                        <Download className="w-4 h-4" /> {t('Export CSV')}
                     </button>
-                    <button className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25">
-                        <RefreshCw className="w-4 h-4" /> Refresh
+                    <button onClick={fetchHistory} disabled={loading} className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25 disabled:opacity-60">
+                        <RefreshCw className="w-4 h-4" /> {t('Refresh')}
                     </button>
                 </div>
             </div>
@@ -99,21 +133,18 @@ export default function StockHistoryPage({ onBack, productId = null }) {
                         />
                     </div>
                     <div className="flex gap-4">
-                        <select className="flex-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm px-4 py-3 outline-none focus:ring-4 focus:ring-primary-500/10 dark:text-white">
-                            <option>All Transaction Types</option>
-                            <option>Addition</option>
-                            <option>Sale</option>
-                            <option>Adjustment</option>
-                            <option>Return</option>
+                        <select value={movementType} onChange={(event) => setMovementType(event.target.value)} className="flex-1 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm px-4 py-3 outline-none focus:ring-4 focus:ring-primary-500/10 dark:text-white">
+                            <option value="all">{t('All Transaction Types')}</option>
+                            <option value="Addition">{t('Addition')}</option>
+                            <option value="Sale">{t('Sale')}</option>
+                            <option value="Removal">{t('Removal')}</option>
                         </select>
-                        <button className="p-3 bg-slate-50 dark:bg-slate-800/50 text-slate-500 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 transition-all">
-                            <Filter className="w-4 h-4" />
-                        </button>
                     </div>
-                    <div className="flex items-center px-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+                    <label className="flex items-center gap-3 px-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
                         <Calendar className="w-4 h-4 text-slate-400 mr-3" />
-                        <span className="text-sm text-slate-500 dark:text-slate-400">Last 30 Days</span>
-                    </div>
+                        <span className="text-sm text-slate-500 dark:text-slate-400">{t('From')}</span>
+                        <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 dark:text-slate-300 outline-none" />
+                    </label>
                 </div>
             </div>
 
@@ -134,7 +165,13 @@ export default function StockHistoryPage({ onBack, productId = null }) {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                            {filteredHistory.map((item) => (
+                            {error || filteredHistory.length === 0 ? (
+                                <tr>
+                                    <td colSpan="8" className="p-10 text-center text-sm text-slate-500">
+                                        {error || t('No stock transactions found.')}
+                                    </td>
+                                </tr>
+                            ) : filteredHistory.map((item) => (
                                 <tr key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all">
                                     <td className="px-8 py-5">
                                         <div className="flex flex-col">

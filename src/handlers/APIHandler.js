@@ -1,10 +1,10 @@
 class APIHandler {
   static getHeader(apiName) {
-    const token = "kkkkk";
+    const token = localStorage.getItem('pos_access_token');
 
     return {
       "Content-Type": "application/json",
-      Authorization: token ? `Bearer ${token}` : "",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       "x-api-name": apiName,
     };
   }

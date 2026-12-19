@@ -7,17 +7,17 @@ import { useProducts } from '../../context/ProductContext';
 
 const ProductGrid = () => {
     const {
-        candidateAllData,
-        products: MOCK_PRODUCTS,
+        products,
         categories: CATEGORIES,
         loading,
+        error,
     } = useProducts();
 
     const [activeCategory, setActiveCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const { addToCart } = useCart();
 
-    const filteredProducts = MOCK_PRODUCTS.filter((product) => {
+    const filteredProducts = products.filter((product) => {
         const matchesCategory = activeCategory === 'all' || product.category === activeCategory;
         const matchesSearch = 
             (product.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -39,7 +39,7 @@ const ProductGrid = () => {
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' && searchQuery.trim() !== '') {
             // If there's an exact barcode match, prioritize it
-            const exactBarcodeMatch = MOCK_PRODUCTS.find(p => 
+            const exactBarcodeMatch = products.find(p =>
                 (p.bar_code && p.bar_code.toLowerCase() === searchQuery.toLowerCase()) ||
                 (p.sku && p.sku.toLowerCase() === searchQuery.toLowerCase())
             );
@@ -57,6 +57,14 @@ const ProductGrid = () => {
             }
         }
     };
+
+    if (loading) {
+        return <div className="p-8 text-center text-slate-500">Loading products...</div>;
+    }
+
+    if (error) {
+        return <div className="p-8 text-center text-red-600">{error}</div>;
+    }
 
     return (
         <div className="flex flex-col h-full bg-slate-50/50">

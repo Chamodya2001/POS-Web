@@ -45,6 +45,13 @@ export default function OrdersPage() {
                         customer: o.customer_name || 'Walk-in Customer',
                         items: o.total_items || 0,
                         total: o.total_amount || 0,
+                        discount: Number(o.item_discount_amount || 0) + Number(o.discount_amount || 0),
+                        discountType: o.discount_type || 'none',
+                        discountValue: Number(o.discount_value || 0),
+                        paid: Number(o.paid_amount || 0),
+                        balance: Math.max(Number(o.total_amount || 0) - Number(o.paid_amount || 0), 0),
+                        cashReceived: Number(o.cash_received || 0),
+                        change: Number(o.change_amount || 0),
                         status: o.status_id === 1 ? 'Completed' : 'Processing',
                         date: new Date(o.created_at).toLocaleDateString(),
                         payment: o.payment_method || 'Cash'
@@ -58,7 +65,7 @@ export default function OrdersPage() {
             }
         };
         fetchOrders();
-    }, []);
+    }, [user?.candidate_id]);
 
     const filteredOrders = orders.filter(order => {
         const matchesTab = activeTab === 'All' || order.status === activeTab;
@@ -135,6 +142,9 @@ export default function OrdersPage() {
                                 <th className="py-4 px-6">Customer</th>
                                 <th className="py-4 px-6">Date</th>
                                 <th className="py-4 px-6">Total</th>
+                                <th className="py-4 px-6">Discount</th>
+                                <th className="py-4 px-6">Paid / Due</th>
+                                <th className="py-4 px-6">Cash / Change</th>
                                 <th className="py-4 px-6">Payment</th>
                                 <th className="py-4 px-6">Status</th>
                                 <th className="py-4 px-6 text-right">Actions</th>
@@ -161,6 +171,36 @@ export default function OrdersPage() {
                                         </div>
                                     </td>
                                     <td className="py-4 px-6 font-semibold text-slate-800">RS {order.total.toFixed(2)}</td>
+                                    <td className="py-4 px-6 text-sm text-emerald-700">
+                                        {order.discount > 0 ? (
+                                            <>
+                                                <span>- RS {order.discount.toFixed(2)}</span>
+                                                {order.discountType !== 'none' && (
+                                                    <span className="block text-xs text-slate-500">
+                                                        {order.discountType === 'percentage'
+                                                            ? `${order.discountValue}%`
+                                                            : 'Fixed'}
+                                                    </span>
+                                                )}
+                                            </>
+                                        ) : '—'}
+                                    </td>
+                                    <td className="py-4 px-6 text-sm">
+                                        <span className="font-medium text-slate-700">RS {order.paid.toFixed(2)}</span>
+                                        {order.balance > 0 && (
+                                            <span className="block text-xs text-amber-700">Due RS {order.balance.toFixed(2)}</span>
+                                        )}
+                                    </td>
+                                    <td className="py-4 px-6 text-sm text-slate-600">
+                                        {order.cashReceived > 0 ? (
+                                            <>
+                                                <span>RS {order.cashReceived.toFixed(2)}</span>
+                                                {order.change > 0 && (
+                                                    <span className="block text-xs text-emerald-700">Change RS {order.change.toFixed(2)}</span>
+                                                )}
+                                            </>
+                                        ) : '—'}
+                                    </td>
                                     <td className="py-4 px-6 text-sm text-slate-500">{order.payment}</td>
                                     <td className="py-4 px-6">
                                         <StatusBadge status={order.status} />

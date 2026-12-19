@@ -1,20 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Bell, User, Calendar, Sun, Moon, LogOut, Settings, Edit3, ChevronDown } from 'lucide-react';
+import { Search, Bell, User, Calendar, Sun, Moon, LogOut, Settings, Edit3, ChevronDown, Languages } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const Header = ({ onTabChange }) => {
     const { theme, toggleTheme } = useTheme();
     const { user, logout } = useAuth();
+    const { language, toggleLanguage, t } = useLanguage();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const profileRef = useRef(null);
-    const currentDate = new Date().toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-    });
-
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (profileRef.current && !profileRef.current.contains(event.target)) {
@@ -35,7 +30,7 @@ const Header = ({ onTabChange }) => {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                         type="text"
-                        placeholder="Search products, orders, or customers..."
+                        placeholder={t('Search products, orders, or customers...')}
                         className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     />
                 </div>
@@ -44,8 +39,23 @@ const Header = ({ onTabChange }) => {
             <div className="flex items-center gap-4 md:gap-6 ml-auto">
                 <div className="hidden md:flex items-center gap-2 text-slate-500 dark:text-slate-400 text-sm font-medium bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700 transition-colors">
                     <Calendar className="w-4 h-4" />
-                    <span>{currentDate}</span>
+                    <span>{new Date().toLocaleDateString(language === 'si' ? 'si-LK' : 'en-US', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                    })}</span>
                 </div>
+
+                <button
+                    onClick={toggleLanguage}
+                    aria-label={language === 'si' ? 'Switch to English' : 'සිංහලට මාරු වන්න'}
+                    title={language === 'si' ? 'English' : 'සිංහල'}
+                    className="flex items-center gap-1.5 p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full transition-colors"
+                >
+                    <Languages className="w-5 h-5" />
+                    <span className="text-xs font-bold">{language === 'si' ? 'සිං' : 'EN'}</span>
+                </button>
 
                 <button
                     onClick={toggleTheme}
@@ -117,7 +127,7 @@ const Header = ({ onTabChange }) => {
                                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left"
                                 >
                                     <User className="w-4 h-4 text-slate-400" />
-                                    <span>My Profile</span>
+                                    <span>{t('My Profile')}</span>
                                 </button>
                                 <button 
                                     onClick={() => {
@@ -127,7 +137,7 @@ const Header = ({ onTabChange }) => {
                                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors text-left"
                                 >
                                     <Settings className="w-4 h-4 text-slate-400" />
-                                    <span>Account Settings</span>
+                                    <span>{t('Account Settings')}</span>
                                 </button>
                                 
                                 <div className="h-px bg-slate-100 dark:bg-slate-800 my-2 mx-2"></div>
@@ -140,7 +150,7 @@ const Header = ({ onTabChange }) => {
                                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors text-left"
                                 >
                                     <LogOut className="w-4 h-4" />
-                                    <span>Sign Out</span>
+                                    <span>{t('Sign Out')}</span>
                                 </button>
                             </div>
                         </div>

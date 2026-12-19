@@ -1,17 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     User, Mail, Phone, MapPin,
     Shield, Save, ArrowLeft, UserPlus,
     CreditCard
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
 import { API } from '../services/appService';
+import { useAuth } from '../context/AuthContext';
 
 
 export default function AddCustomerPage() {
-    const { theme } = useTheme();
-    const isDarkMode = theme === 'dark';
+    const { user } = useAuth();
 
     const [formData, setFormData] = useState({
         first_name: "",
@@ -21,13 +20,50 @@ export default function AddCustomerPage() {
         address: "",
         nic: "",
         loan_balance: 0,
-        casior_id: 20,
-        candidate_id: 18, // Using valid candidate_id from database
+        casior_id: user?.casior_id || '',
+        candidate_id: user?.candidate_id || '',
         status_id: 1
     });
 
     const [loading, setLoading] = useState(false);
+    const [cashiers, setCashiers] = useState([]);
+    const [cashiersLoading, setCashiersLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
+
+    useEffect(() => {
+        if (user?.role !== 'super_admin' || !user?.candidate_id) return undefined;
+
+        let isActive = true;
+        setCashiersLoading(true);
+        API.getEmployees(user.candidate_id)
+            .then((response) => {
+                if (!response?.success || !Array.isArray(response.data)) {
+                    throw new Error(response?.message || 'Unable to load active cashiers.');
+                }
+
+                const activeCashiers = response.data.filter(employee => Number(employee.status_id) === 1);
+                if (isActive) {
+                    setCashiers(activeCashiers);
+                    setFormData(prev => ({
+                        ...prev,
+                        casior_id: prev.casior_id || (activeCashiers.length === 1 ? activeCashiers[0].casior_id : ''),
+                    }));
+                }
+            })
+            .catch((error) => {
+                console.error('Failed to load cashiers for customer registration', error);
+                if (isActive) {
+                    setMessage({ type: 'error', text: error.message || 'Unable to load active cashiers.' });
+                }
+            })
+            .finally(() => {
+                if (isActive) setCashiersLoading(false);
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [user?.candidate_id, user?.role]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -40,11 +76,16 @@ export default function AddCustomerPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (!formData.casior_id) {
+            setMessage({ type: 'error', text: 'Select an active cashier before registering the customer.' });
+            return;
+        }
         setLoading(true);
         setMessage({ type: '', text: '' });
 
         try {
-            const data = await API.addCustomer(formData);
+            const response = await API.addCustomer(formData);
+            if (!response.success) throw new Error(response.message || 'Customer registration failed.');
             setMessage({ type: 'success', text: 'Customer registered successfully!' });
             // Reset form after successful submission
             setFormData({
@@ -55,8 +96,8 @@ export default function AddCustomerPage() {
                 address: "",
                 nic: "",
                 loan_balance: 0,
-                casior_id: 20,
-                candidate_id: 18,
+                casior_id: user?.casior_id || (cashiers.length === 1 ? cashiers[0].casior_id : ''),
+                candidate_id: user?.candidate_id || '',
                 status_id: 1
             });
         } catch (error) {
@@ -110,6 +151,31 @@ export default function AddCustomerPage() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {user?.role === 'super_admin' && (
+                            <div className="md:col-span-2 space-y-1.5">
+                                <label htmlFor="customer-cashier" className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    Registering Cashier
+                                </label>
+                                <select
+                                    id="customer-cashier"
+                                    name="casior_id"
+                                    required
+                                    value={formData.casior_id}
+                                    onChange={handleChange}
+                                    disabled={cashiersLoading || cashiers.length === 0}
+                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm dark:text-white disabled:opacity-60"
+                                >
+                                    <option value="">
+                                        {cashiersLoading ? 'Loading cashiers...' : 'Select cashier'}
+                                    </option>
+                                    {cashiers.map(cashier => (
+                                        <option key={cashier.casior_id} value={cashier.casior_id}>
+                                            {cashier.first_name} {cashier.last_name || ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">First Name</label>
                             <input

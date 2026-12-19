@@ -7,13 +7,12 @@ import {
 } from 'lucide-react';
 import { API } from '../services/appService';
 
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
-import { frameData } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function AddStockPage({ onBack, onSuccess }) {
-    const { theme } = useTheme();
+    const { t } = useLanguage();
     const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
@@ -47,20 +46,13 @@ export default function AddStockPage({ onBack, onSuccess }) {
                         name: s.company_name || s.name || 'Unnamed'
                     }));
                     setSuppliers(mappedSuppliers);
-                } else {
-                    // Demo Suppliers if API fails
-                    setSuppliers([
-                        { supplier_id: 1, name: 'Global Tech Solutions' },
-                        { supplier_id: 2, name: 'Eco Packaging Co.' },
-                        { supplier_id: 3, name: 'NextGen Electronics' }
-                    ]);
                 }
             } catch (err) {
                 console.error("Data fetch failed", err);
             }
         };
         fetchData();
-    }, []);
+    }, [user?.candidate_id]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -77,32 +69,28 @@ export default function AddStockPage({ onBack, onSuccess }) {
             const selectedItem = products.find(p => p.item_id === parseInt(formData.item_id));
             if (!selectedItem) throw new Error("Please select a product");
 
-            const supplierName = suppliers.find(s => s.supplier_id === parseInt(formData.supplier_id))?.name || 'Manual Adjustment';
+            const response = await API.addStock({
+                candidate_id: user.candidate_id,
+                casior_id: user.casior_id || null,
+                item_id: Number(formData.item_id),
+                suplier_id: formData.supplier_id ? Number(formData.supplier_id) : null,
+                movement_type: 'in',
+                quantity: Number(formData.quantity),
+                unit_price: Number(formData.unit_price),
+                received_date: formData.received_date,
+                reference_no: formData.reference_no,
+                note: formData.note,
+            });
 
-            const updateData = {
-                current_quantity: (selectedItem.current_quantity || 0) + parseFloat(formData.quantity),
-                stoke_quantity: (selectedItem.stoke_quantity || 0) + parseFloat(formData.quantity),
-                stoke_price: parseFloat(formData.unit_price),
-                stoke_ubdate_date: formData.received_date,
-                stock_additional_notes: formData.note,
-                suplier_id : parseInt(formData.supplier_id),
-                latest_supplier: supplierName,
-
-            };
-
-            const response = await API.updateItem(formData.item_id, updateData);
-
-            if (response.success || response) {
+            if (response.success) {
                 setMessage({ type: 'success', text: 'Stock updated successfully!' });
                 if (onSuccess) setTimeout(onSuccess, 1500);
             } else {
-                setMessage({ type: 'error', text: 'Failed to update stock in system.' });
+                throw new Error(response.message || 'Failed to update stock in system.');
             }
         } catch (error) {
             console.error('Stock update error:', error);
-            // Demo success
-            setMessage({ type: 'success', text: 'Stock operation recorded successfully! (Demo Mode)' });
-            if (onSuccess) setTimeout(onSuccess, 1500);
+            setMessage({ type: 'error', text: error.message || 'Stock update failed. Please try again.' });
         } finally {
             setLoading(false);
         }
@@ -119,8 +107,8 @@ export default function AddStockPage({ onBack, onSuccess }) {
                         <ArrowLeft className="w-5 h-5 text-slate-500" />
                     </button>
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Add New Stock</h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">Receive goods and update inventory levels.</p>
+                        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('Add New Stock')}</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{t('Receive goods and update inventory levels.')}</p>
                     </div>
                 </div>
 
@@ -160,7 +148,6 @@ export default function AddStockPage({ onBack, onSuccess }) {
                                         {products.map(p => (
                                             <option key={p.item_id} value={p.item_id}>{p.item_name} (Current: {p.current_quantity})</option>
                                         ))}
-                                        {products.length === 0 && <option value="1">Demo Product 1</option>}
                                     </select>
                                 </div>
                             </div>

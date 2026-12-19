@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import {
     Zap, Shield, BarChart3 as BarChart,
     Smartphone, ArrowRight, ShoppingCart,
@@ -63,7 +63,7 @@ const Navbar = ({ onLoginClick }) => {
 };
 
 const FeatureCard = ({ icon: Icon, title, description, delay }) => (
-    <motion.div
+    <Motion.div
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
@@ -71,13 +71,13 @@ const FeatureCard = ({ icon: Icon, title, description, delay }) => (
         className="p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:-translate-y-2 transition-all group"
     >
         <div className="w-14 h-14 bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-            <Icon className="w-7 h-7" />
+            {React.createElement(Icon, { className: 'w-7 h-7' })}
         </div>
         <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-3">{title}</h3>
         <p className="text-slate-600 dark:text-slate-400 leading-relaxed text-sm">
             {description}
         </p>
-    </motion.div>
+    </Motion.div>
 );
 
 export default function LandingPage({ onStart }) {
@@ -93,15 +93,15 @@ export default function LandingPage({ onStart }) {
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full -z-10 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-primary-100/50 via-transparent to-transparent dark:from-primary-900/10" />
 
                 <div className="max-w-7xl mx-auto flex flex-col items-center text-center">
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
                         className="px-4 py-1.5 bg-primary-50 dark:bg-primary-900/20 border border-primary-100 dark:border-primary-800 rounded-full text-primary-700 dark:text-primary-400 text-xs font-bold uppercase tracking-wider mb-8"
                     >
                         Elevate your Retail Experience
-                    </motion.div>
+                    </Motion.div>
 
-                    <motion.h1
+                    <Motion.h1
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
@@ -109,18 +109,18 @@ export default function LandingPage({ onStart }) {
                     >
                         Modern POS for the <br />
                         <span className="text-primary-600 bg-clip-text text-transparent bg-gradient-to-r from-primary-600 to-primary-400">Next Gen Retailer.</span>
-                    </motion.h1>
+                    </Motion.h1>
 
-                    <motion.p
+                    <Motion.p
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
                         className="max-w-2xl text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-10 leading-relaxed"
                     >
                         Synchronize your sales, inventory, and analytics in real-time. Beautifully designed, lightning fast, and works on any device.
-                    </motion.p>
+                    </Motion.p>
 
-                    <motion.div
+                    <Motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
@@ -135,7 +135,7 @@ export default function LandingPage({ onStart }) {
                         <button className="px-8 py-4 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded-2xl font-bold text-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
                             View Live Demo
                         </button>
-                    </motion.div>
+                    </Motion.div>
                 </div>
             </section>
 
@@ -191,7 +191,7 @@ export default function LandingPage({ onStart }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                         {featuredProducts.length > 0 ? featuredProducts.map((product, idx) => (
-                            <motion.div
+                            <Motion.div
                                 key={product.id}
                                 initial={{ opacity: 0, y: 20 }}
                                 whileInView={{ opacity: 1, y: 0 }}
@@ -216,7 +216,7 @@ export default function LandingPage({ onStart }) {
                                         </button>
                                     </div>
                                 </div>
-                            </motion.div>
+                            </Motion.div>
                         )) : (
                             <p className="col-span-4 text-center text-slate-500">No products available to showcase.</p>
                         )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     Package, Search, Plus, Filter,
     ArrowUpRight, ArrowDownRight, History,
@@ -7,16 +7,16 @@ import {
 } from 'lucide-react';
 import { API } from '../services/appService';
 
-import { useTheme } from '../context/ThemeContext';
 import clsx from 'clsx';
 import UpdateStockModal from '../components/StockUpdateModal';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const StockStatCard = ({ title, value, subtext, icon: Icon, trend, color }) => (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
         <div className="flex justify-between items-start mb-4">
             <div className={clsx("p-3 rounded-2xl", color)}>
-                <Icon className="w-6 h-6 text-white" />
+                {React.createElement(Icon, { className: 'w-6 h-6 text-white' })}
             </div>
             {trend && (
                 <div className={clsx(
@@ -36,17 +36,19 @@ const StockStatCard = ({ title, value, subtext, icon: Icon, trend, color }) => (
 
 export default function StockManagementPage({ onAddStock, onViewHistory }) {
     const { user } = useAuth();
-    const { theme } = useTheme();
+    const { t } = useLanguage();
     const [stocks, setStocks] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
 
     // Modal State
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
     const [selectedItem, setSelectedItem] = useState(null);
 
-    const fetchStockData = async () => {
+    const fetchStockData = useCallback(async () => {
         setLoading(true);
+        setError('');
         try {
             const data = await API.getItems(user?.candidate_id);
             if (data.success && data.data) {
@@ -55,32 +57,28 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                     name: item.item_name,
                     sku: item.short_code || '-',
                     currentStock: item.current_quantity || 0,
-                    originalStock: item.stoke_quantity || 0,
+                    lowStockAlert: item.low_stock_alert || 5,
                     buyingPrice: item.stoke_price || 0,
                     lastUpdated: item.stoke_ubdate_date || item.update_at,
                     latestSupplier: item.latest_supplier || 'N/A',
-                    status: item.current_quantity <= (item.low_stock_threshold || 5) ?
+                    status: item.current_quantity <= (item.low_stock_alert || 5) ?
                         (item.current_quantity === 0 ? 'Out of Stock' : 'Low Stock') : 'In Stock'
                 })));
             } else {
-                // Fallback Demo Data
-                setStocks([
-                    { id: 1, name: 'Premium Coffee Beans', sku: 'CF-001', currentStock: 45, originalStock: 100, buyingPrice: 1200, lastUpdated: '2024-03-20', latestSupplier: 'Global Tech Solutions', status: 'In Stock' },
-                    { id: 2, name: 'Organic Green Tea', sku: 'TE-042', currentStock: 4, originalStock: 50, buyingPrice: 850, lastUpdated: '2024-03-18', latestSupplier: 'Eco Packaging Co.', status: 'Low Stock' },
-                    { id: 3, name: 'Natural Honey 500g', sku: 'HN-105', currentStock: 12, originalStock: 30, buyingPrice: 1500, lastUpdated: '2024-03-15', latestSupplier: 'NextGen Electronics', status: 'In Stock' },
-                    { id: 4, name: 'Whole Wheat Bread', sku: 'BD-009', currentStock: 0, originalStock: 20, buyingPrice: 450, lastUpdated: '2024-03-19', latestSupplier: 'N/A', status: 'Out of Stock' },
-                ]);
+                setStocks([]);
+                setError(data.message || 'Unable to load stock.');
             }
         } catch (err) {
             console.error("Stock fetch failed", err);
+            setError(err.message || 'Unable to load stock. Check the API connection.');
         } finally {
             setLoading(false);
         }
-    };
+    }, [user?.candidate_id]);
 
     useEffect(() => {
         fetchStockData();
-    }, []);
+    }, [fetchStockData]);
 
     const handleQuickUpdate = (item) => {
         setSelectedItem(item);
@@ -102,14 +100,14 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
         return 0;
     });
 
-    const lowStockCount = stocks.filter(s => s.currentStock <= 5 && s.currentStock > 0).length;
+    const lowStockCount = stocks.filter(s => s.currentStock <= s.lowStockAlert && s.currentStock > 0).length;
     const outOfStockCount = stocks.filter(s => s.currentStock === 0).length;
 
     return (
         <div className="p-2 max-w-[1400px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Stock Management</h1>
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Stock Management')}</h1>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Monitor and replenish your product inventory.</p>
                 </div>
                 <div className="flex gap-3">
@@ -117,13 +115,13 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                         onClick={() => onViewHistory()}
                         className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm"
                     >
-                        <History className="w-4 h-4" /> Stock History
+                        <History className="w-4 h-4" /> {t('Stock History')}
                     </button>
                     <button
                         onClick={onAddStock}
                         className="flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-bold hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25 active:scale-95"
                     >
-                        <Plus className="w-4 h-4" /> Add New Stock
+                        <Plus className="w-4 h-4" /> {t('Add New Stock')}
                     </button>
                 </div>
             </div>
@@ -191,15 +189,21 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                     <table className="w-full text-left">
                         <thead>
                             <tr className="bg-slate-50/50 dark:bg-slate-800/30 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                                <th className="px-8 py-5">Product Details</th>
+                                <th className="px-8 py-5">{t('Product Details')}</th>
                                 <th className="px-8 py-5">SKU</th>
-                                <th className="px-8 py-5">Latest Supplier</th>
-                                <th className="px-8 py-5">Inventory</th>
-                                <th className="px-8 py-5 text-right">Actions</th>
+                                <th className="px-8 py-5">{t('Latest Supplier')}</th>
+                                <th className="px-8 py-5">{t('Inventory')}</th>
+                                <th className="px-8 py-5 text-right">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-                            {filteredStocks.map((item) => (
+                            {loading || error || filteredStocks.length === 0 ? (
+                                <tr>
+                                    <td colSpan="5" className="p-10 text-center text-sm text-slate-500">
+                                        {loading ? 'Loading inventory...' : error || 'No inventory items found.'}
+                                    </td>
+                                </tr>
+                            ) : filteredStocks.map((item) => (
                                 <tr key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all">
                                     <td className="px-8 py-5">
                                         <div className="flex items-center gap-4">
@@ -210,7 +214,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                                                 <p className="font-bold text-slate-800 dark:text-white">{item.name}</p>
                                                 <div className="flex items-center gap-2 mt-1">
                                                     <Calendar className="w-3 h-3 text-slate-400" />
-                                                    <span className="text-xs text-slate-400">Updated: {new Date(item.lastUpdated).toLocaleDateString()}</span>
+                                                    <span className="text-xs text-slate-400">Updated: {item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString() : '—'}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -229,8 +233,8 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                                     <td className="px-8 py-5">
                                         <div className="flex flex-col gap-1.5 min-w-[120px]">
                                             <div className="flex justify-between text-xs mb-1">
-                                                <span className="font-bold text-slate-700 dark:text-slate-300">{item.currentStock} / {item.originalStock}</span>
-                                                <span className="text-slate-400">{Math.round((item.currentStock / item.originalStock) * 100) || 0}%</span>
+                                                <span className="font-bold text-slate-700 dark:text-slate-300">{item.currentStock} / {item.lowStockAlert}</span>
+                                                <span className="text-slate-400">{Math.round((item.currentStock / item.lowStockAlert) * 100) || 0}%</span>
                                             </div>
                                             <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                                 <div
@@ -239,7 +243,7 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                                                         item.status === 'Out of Stock' ? "bg-red-500" :
                                                             item.status === 'Low Stock' ? "bg-amber-500" : "bg-primary-500"
                                                     )}
-                                                    style={{ width: `${Math.min(100, (item.currentStock / item.originalStock) * 100)}%` }}
+                                                    style={{ width: `${Math.min(100, (item.currentStock / item.lowStockAlert) * 100)}%` }}
                                                 />
                                             </div>
                                         </div>

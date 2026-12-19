@@ -5,7 +5,6 @@ import {
     MoreVertical, Edit3, Grid, List
 } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
-import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
 
@@ -13,9 +12,7 @@ import CategoryModal from '../components/inventory/CategoryModal';
 
 export default function CategoriesPage({ onViewItems }) {
     const { categories, deleteCategory, loading } = useProducts();
-    const { theme } = useTheme();
     const { user } = useAuth();
-    const isDarkMode = theme === 'dark';
 
     const [viewMode, setViewMode] = useState('grid');
     const [searchTerm, setSearchTerm] = useState('');

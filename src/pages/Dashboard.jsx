@@ -1,235 +1,510 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Banknote,
-  ShoppingBag,
-  Users,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
   Package,
-  ArrowUpRight,
-  ArrowDownRight,
-  Clock,
-  CheckCircle
+  Plus,
+  ShoppingBag,
+  Store,
+  Users,
+  Wallet,
 } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { API } from '../services/appService';
 
+const EMPTY_ARRAY = [];
 
-// ----------------- Stats Card -----------------
-const StatsCard = ({ title, value, change, icon: Icon, trend }) => (
-  <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-    <div className="flex justify-between items-start mb-4">
-      <div className="p-3 bg-primary-50 rounded-xl">
-        <Icon className="w-6 h-6 text-primary-600" />
-      </div>
-      <div
-        className={`flex items-center gap-1 text-sm font-medium ${trend === 'up' ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'
-          } px-2 py-1 rounded-lg`}
-      >
-        {trend === 'up' ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-        {change}
-      </div>
-    </div>
-    <h3 className="text-slate-500 text-sm font-medium mb-1">{title}</h3>
-    <p className="text-2xl font-bold text-slate-800">{value}</p>
-  </div>
-);
+const localDateValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
-// ----------------- Section Header -----------------
-const SectionHeader = ({ title, action }) => (
-  <div className="flex items-center justify-between mb-6">
-    <h2 className="text-lg font-bold text-slate-800">{title}</h2>
-    {action}
-  </div>
-);
+const formatMoney = (value) =>
+  `Rs ${Number(value || 0).toLocaleString('en-LK', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
-// ----------------- Recent Order Row -----------------
-const RecentOrderRow = ({ id, customer, itemsText, total, status, date }) => (
-  <tr className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
-    <td className="py-4 px-4 font-medium text-slate-800">{id}</td>
-    <td className="py-4 px-4">
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600">
-          {customer.charAt(0)}
-        </div>
-        <span className="text-sm text-slate-600">{customer}</span>
+const formatDateTime = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+const paymentLabel = (method) => {
+  const labels = {
+    cash: 'Cash',
+    card: 'Card',
+    loan: 'Credit',
+    partial_cash: 'Partial cash',
+  };
+  return labels[method] || method || 'Other';
+};
+
+const StatCard = ({ title, value, detail, icon: Icon, tone }) => (
+  <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</p>
+        <p className="mt-2 break-words text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{detail}</p>
       </div>
-    </td>
-    <td className="py-4 px-4 text-sm text-slate-500">{itemsText}</td>
-    <td className="py-4 px-4 font-medium text-slate-800">RS {total}</td>
-    {/* <td className="py-4 px-4">
-      <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${status === 'Completed'
-          ? 'bg-green-50 text-green-700 border-green-100'
-          : status === 'Pending'
-            ? 'bg-amber-50 text-amber-700 border-amber-100'
-            : 'bg-slate-50 text-slate-700 border-slate-100'
-          }`}
-      >
-        {status === 'Completed' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-        {status}
+      <span className={`rounded-xl p-3 ${tone}`}>
+        {React.createElement(Icon, { className: 'h-5 w-5', 'aria-hidden': true })}
       </span>
-    </td> */}
-    <td className="py-4 px-4 text-sm text-slate-400 text-right">{date}</td>
-  </tr>
+    </div>
+  </article>
 );
 
-// ----------------- Dashboard -----------------
-const Dashboard = () => {
+const Section = ({ title, subtitle, action, children, className = '' }) => (
+  <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+      <div>
+        <h2 className="font-semibold text-slate-900 dark:text-white">{title}</h2>
+        {subtitle && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+    {children}
+  </section>
+);
+
+const Dashboard = ({ onNavigate }) => {
   const { candidateAllData, loading, error } = useProducts();
   const { user } = useAuth();
-  
-  const items = candidateAllData?.items || [];
-  const customers = candidateAllData?.customers || [];
-  const orders = candidateAllData?.orders || [];
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-slate-500 font-medium">Loading your dashboard data...</p>
-        </div>
-      </div>
-    );
-  }
+  const { t } = useLanguage();
+  const [selectedDate, setSelectedDate] = useState(() => localDateValue(new Date()));
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center p-8 bg-red-50 rounded-2xl border border-red-100 max-w-md">
-          <h2 className="text-red-800 font-bold text-lg mb-2">Error Loading Data</h2>
-          <p className="text-red-600 text-sm mb-4">{error}</p>
-          <button onClick={() => window.location.reload()} className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold shadow-lg shadow-red-500/20">
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const items = candidateAllData?.items || EMPTY_ARRAY;
+  const customers = candidateAllData?.customers || EMPTY_ARRAY;
+  const orders = candidateAllData?.orders || EMPTY_ARRAY;
+  const today = localDateValue(new Date());
 
-  if (!candidateAllData) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center p-8 bg-amber-50 rounded-2xl border border-amber-100 max-w-md">
-          <h2 className="text-amber-800 font-bold text-lg mb-2">No Session Data Found</h2>
-          <p className="text-amber-600 text-sm mb-6">
-            We couldn't find your candidate information. This usually happens if your session has expired or is invalid.
-          </p>
-          <button
-            onClick={() => { localStorage.removeItem('pos_user'); window.location.href = '/'; }}
-            className="px-6 py-2 bg-amber-600 text-white rounded-lg text-sm font-bold shadow-lg shadow-amber-500/20"
-          >
-            Logout and Login Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const dailyData = useMemo(() => {
+    const customersById = new Map(customers.map((customer) => [String(customer.customer_id), customer]));
+    const productsById = new Map(items.map((item) => [String(item.item_id), item]));
+    const dayOrders = orders.filter(({ order_process: order }) => {
+      if (!order?.created_at) return false;
+      const date = new Date(order.created_at);
+      return !Number.isNaN(date.getTime()) && localDateValue(date) === selectedDate;
+    });
 
-  // ------------------ Helper to format order items ------------------
-  const getOrderItemsText = (orderItems) => {
-    // Sum the quantities of all items
-    return orderItems.reduce((total, item) => total + (item.quantity || 1), 0);
+    const hourlySales = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      sales: 0,
+      orders: 0,
+    }));
+    const productSales = new Map();
+    const paymentTotals = new Map();
+    let grossSales = 0;
+    let collected = 0;
+    let unitsSold = 0;
+    const customerIds = new Set();
+
+    dayOrders.forEach(({ order_process: order, items: orderItems = [] }) => {
+      const total = Number(order.total_amount || 0);
+      const paid = Number(order.paid_amount ?? (order.payment_method === 'loan' ? 0 : total));
+      grossSales += total;
+      collected += paid;
+
+      if (order.customer_id != null) customerIds.add(String(order.customer_id));
+
+      const hour = new Date(order.created_at).getHours();
+      hourlySales[hour].sales += total;
+      hourlySales[hour].orders += 1;
+
+      const method = paymentLabel(order.payment_method);
+      paymentTotals.set(method, (paymentTotals.get(method) || 0) + paid);
+
+      orderItems.forEach((line) => {
+        const quantity = Number(line.quantity || 0);
+        const itemId = String(line.item_id);
+        const product = productsById.get(itemId);
+        const existing = productSales.get(itemId) || {
+          id: itemId,
+          name: line.item_name || product?.item_name || t('Unknown product'),
+          quantity: 0,
+          revenue: 0,
+          image: product?.image_code,
+        };
+        existing.quantity += quantity;
+        existing.revenue += Math.max(Number(line.price || 0) - Number(line.discount || 0), 0) * quantity;
+        productSales.set(itemId, existing);
+        unitsSold += quantity;
+      });
+    });
+
+    return {
+      orders: dayOrders,
+      grossSales,
+      collected,
+      outstanding: Math.max(grossSales - collected, 0),
+      unitsSold,
+      customerCount: customerIds.size,
+      hourlySales,
+      productSales: [...productSales.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 5),
+      paymentTotals: [...paymentTotals.entries()].sort((a, b) => b[1] - a[1]),
+      customersById,
+    };
+  }, [customers, items, orders, selectedDate, t]);
+
+  const stockAlerts = useMemo(
+    () => items
+      .filter((item) => Number(item.current_quantity || 0) <= Number(item.low_stock_alert || 0))
+      .sort((a, b) => Number(a.current_quantity || 0) - Number(b.current_quantity || 0))
+      .slice(0, 5),
+    [items],
+  );
+  const outOfStockCount = items.filter((item) => Number(item.current_quantity || 0) <= 0).length;
+  const maxHourlySales = Math.max(...dailyData.hourlySales.map((entry) => entry.sales), 0);
+  const selectedDateLabel = new Date(`${selectedDate}T12:00:00`).toLocaleDateString(undefined, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const changeDate = (offset) => {
+    const date = new Date(`${selectedDate}T12:00:00`);
+    date.setDate(date.getDate() + offset);
+    setSelectedDate(localDateValue(date));
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-primary-500 border-t-transparent" />
+          <p className="mt-4 text-sm text-slate-500">{t('Loading dashboard data...')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !candidateAllData) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+        <h1 className="font-semibold">{t('Dashboard data is unavailable')}</h1>
+        <p className="mt-1 text-sm">{error || t('Please sign in again to load your business data.')}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+        >
+          {t('Retry')}
+        </button>
+      </div>
+    );
+  }
+
+  const maxPaymentTotal = Math.max(...dailyData.paymentTotals.map(([, total]) => total), 0);
+  const quickActions = [
+    { id: 'pos', label: t('New sale'), icon: Store },
+    { id: 'products', label: t('Add product'), icon: Plus },
+    { id: 'stock', label: t('Manage stock'), icon: Package },
+    { id: 'customers', label: t('Customers'), icon: Users },
+    ...(user?.role !== 'admin' ? [{ id: 'orders', label: t('All orders'), icon: ShoppingBag }] : []),
+  ];
 
   return (
-    <div className="p-2 space-y-6 max-w-[1200px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="mx-auto max-w-[1600px] space-y-6 pb-6">
+      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Dashboard Overview</h1>
-          <p className="text-slate-500 text-sm mt-1">Welcome back, here's what's happening today.</p>
+          <p className="text-sm font-medium text-primary-600">{t('Business overview')}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+            {t('Dashboard')}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {t('Daily performance and operations at a glance.')}
+          </p>
         </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatsCard title="Total Sales" value={`RS ${orders.reduce((sum, o) => sum + (o.order_process.total_amount || 0), 0)}`} change="+12.5%" trend="up" icon={Banknote} />
-        <StatsCard title="Total Orders" value={orders.length} change="+8.2%" trend="up" icon={ShoppingBag} />
-        <StatsCard title="Active Customers" value={customers.length} change="+2.4%" trend="up" icon={Users} />
-        <StatsCard title="Products Sold" value={items.length} change="-1.5%" trend="down" icon={Package} />
-      </div>
-
-      {/* Orders Table */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scrollbar-thin ">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm max-h-[400px] overflow-y-auto"> 
-          <div className="p-6 border-b border-slate-50">
-            <SectionHeader
-              title="Recent Orders"
-              action={user?.role !== 'admin' && <button className="text-primary-600 text-sm font-medium hover:text-primary-700">View All</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => changeDate(-1)}
+            aria-label={t('Previous day')}
+            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+            <CalendarDays className="h-4 w-4 text-slate-500" />
+            <span className="sr-only">{t('Choose date')}</span>
+            <input
+              type="date"
+              value={selectedDate}
+              max={today}
+              onChange={(event) => setSelectedDate(event.target.value)}
+              className="min-w-0 bg-transparent text-sm text-slate-700 outline-none dark:text-slate-200"
             />
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse over">
-              <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100 text-xs uppercase text-slate-500 font-semibold tracking-wider">
-                  <th className="py-3 px-4">Order ID</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Items</th>
-                  <th className="py-3 px-4">Total</th>
-                  {/* <th className="py-3 px-4">Status</th> */}
-                  <th className="py-3 px-4 text-right">Date/Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.length > 0 ? (
-                  orders.map((orderWrapper) => {
-                    const { order_process, items: orderItems } = orderWrapper;
-                    const customerName = customers.find(c => c.customer_id === order_process.customer_id)?.first_name || '-';
-                    const itemsText = getOrderItemsText(orderItems);
-                    const totalPrice = order_process.total_amount || orderItems.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
-                    // const status = order_process.status_id === 1 ? 'Completed' : 'Pending';
-                    const date = new Date(order_process.created_at).toLocaleString();
-
-                    return (
-                      <RecentOrderRow
-                        key={order_process.order_process_id}
-                        id={`ORD-${order_process.order_process_id}`}
-                        customer={customerName}
-                        itemsText={itemsText}
-                        total={totalPrice}
-                        // status={status}
-                        date={date}
-                      />
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan="6" className="py-4 px-4 text-center text-slate-500">
-                      No orders found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          </label>
+          <button
+            type="button"
+            onClick={() => changeDate(1)}
+            disabled={selectedDate >= today}
+            aria-label={t('Next day')}
+            className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {selectedDate !== today && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(today)}
+              className="rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+            >
+              {t('Today')}
+            </button>
+          )}
         </div>
+      </header>
 
-        {/* Top Selling Items */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col max-h-[400px] overflow-y-auto">
-          <SectionHeader title="Top Selling Items" />
-          <div className="space-y-4 flex-1">
-            {items.length > 0 ? (
-              items.map((item, i) => (
-                <div key={i} className="flex items-center gap-4 group cursor-pointer">
-                  <div className="w-12 h-12 bg-slate-100 rounded-lg overflow-hidden border border-slate-200">
-                    <img src={API.getProductImageUrl(item.image_code)} alt={item.item_name} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-medium text-slate-800 truncate group-hover:text-primary-600 transition-colors">
-                      {item.item_name}
-                    </h4>
-                    <p className="text-xs text-slate-400">{item.current_quantity || 0} sales today</p>
-                  </div>
-                  <div className="text-sm font-bold text-slate-800">RS {item.sale_price || 0}</div>
-                </div>
-              ))
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{selectedDateLabel}</p>
+        <div className="flex flex-wrap gap-2">
+          {quickActions.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onNavigate?.(id)}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-primary-300 hover:text-primary-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-primary-700"
+            >
+              {React.createElement(Icon, { className: 'h-4 w-4' })}
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          title={t('Sales')}
+          value={formatMoney(dailyData.grossSales)}
+          detail={t('Total value of orders for this day')}
+          icon={Banknote}
+          tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+        />
+        <StatCard
+          title={t('Collected')}
+          value={formatMoney(dailyData.collected)}
+          detail={t('Payments received for this day')}
+          icon={CreditCard}
+          tone="bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
+        />
+        <StatCard
+          title={t('Outstanding')}
+          value={formatMoney(dailyData.outstanding)}
+          detail={t('Unpaid balance on these orders')}
+          icon={Wallet}
+          tone="bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+        />
+        <StatCard
+          title={t('Orders')}
+          value={dailyData.orders.length.toLocaleString()}
+          detail={`${dailyData.unitsSold.toLocaleString()} ${t('items sold')} · ${dailyData.customerCount.toLocaleString()} ${t('customers')}`}
+          icon={ShoppingBag}
+          tone="bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300"
+        />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Section
+          title={t('Sales by hour')}
+          subtitle={t('Order totals grouped by the time they were placed')}
+          className="xl:col-span-2"
+        >
+          <div className="px-5 pb-5 pt-6">
+            {dailyData.orders.length === 0 ? (
+              <p className="py-12 text-center text-sm text-slate-500">{t('No sales recorded for this day.')}</p>
             ) : (
-              <p className="text-center text-slate-400">No items found</p>
+              <>
+                <div className="flex h-48 items-end gap-1 border-b border-slate-200 dark:border-slate-700 sm:gap-2">
+                  {dailyData.hourlySales.map(({ hour, sales, orders: orderCount }) => (
+                    <div key={hour} className="group flex h-full min-w-0 flex-1 flex-col justify-end">
+                      <div className="relative flex h-full items-end">
+                        {sales > 0 && (
+                          <div
+                            title={`${String(hour).padStart(2, '0')}:00 · ${formatMoney(sales)} · ${orderCount} ${t('orders')}`}
+                            className="w-full rounded-t-md bg-primary-500 transition-colors group-hover:bg-primary-600"
+                            style={{ height: `${Math.max((sales / maxHourlySales) * 100, 4)}%` }}
+                          />
+                        )}
+                      </div>
+                      {[0, 6, 12, 18].includes(hour) && (
+                        <span className="mt-2 text-center text-[10px] text-slate-400">{String(hour).padStart(2, '0')}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-slate-500">{t('Hover over a bar to see its sales and order count.')}</p>
+              </>
             )}
           </div>
-        </div>
+        </Section>
+
+        <Section
+          title={t('Payment breakdown')}
+          subtitle={t('Collected amount by payment method')}
+        >
+          <div className="space-y-5 p-5">
+            {dailyData.paymentTotals.length ? dailyData.paymentTotals.map(([method, total]) => (
+              <div key={method}>
+                <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{t(method)}</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{formatMoney(total)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-primary-500"
+                    style={{ width: `${maxPaymentTotal ? (total / maxPaymentTotal) * 100 : 0}%` }}
+                  />
+                </div>
+              </div>
+            )) : (
+              <p className="py-10 text-center text-sm text-slate-500">{t('No payment data for this day.')}</p>
+            )}
+          </div>
+        </Section>
       </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Section
+          title={t('Top products for selected day')}
+          subtitle={t('Ranked by units sold')}
+          className="xl:col-span-2"
+        >
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {dailyData.productSales.length ? dailyData.productSales.map((product, index) => (
+              <div key={product.id} className="flex items-center gap-3 px-5 py-3">
+                <span className="w-6 text-sm font-semibold text-slate-400">{index + 1}</span>
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+                  {product.image ? (
+                    <img
+                      src={API.getProductImageUrl(product.image)}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Package className="m-3 h-5 w-5 text-slate-400" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{product.name}</p>
+                  <p className="text-xs text-slate-500">{product.quantity.toLocaleString()} {t('units sold')}</p>
+                </div>
+                <p className="text-right text-sm font-medium text-slate-700 dark:text-slate-200">{formatMoney(product.revenue)}</p>
+              </div>
+            )) : (
+              <p className="py-12 text-center text-sm text-slate-500">{t('No products sold on this day.')}</p>
+            )}
+          </div>
+        </Section>
+
+        <Section
+          title={t('Stock alerts')}
+          subtitle={`${outOfStockCount} ${t('out of stock')} · ${stockAlerts.length} ${t('alerts shown')}`}
+          action={onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('stock')}
+              className="text-sm font-semibold text-primary-600 hover:text-primary-700"
+            >
+              {t('Manage')}
+            </button>
+          )}
+        >
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {stockAlerts.length ? stockAlerts.map((item) => {
+              const quantity = Number(item.current_quantity || 0);
+              const isOut = quantity <= 0;
+              return (
+                <div key={item.item_id} className="flex items-center gap-3 px-5 py-3">
+                  <span className={`rounded-lg p-2 ${isOut ? 'bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300'}`}>
+                    <AlertTriangle className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{item.item_name}</p>
+                    <p className="text-xs text-slate-500">{isOut ? t('Out of stock') : t('Low stock')}</p>
+                  </div>
+                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {quantity.toLocaleString()} / {Number(item.low_stock_alert || 0).toLocaleString()}
+                  </span>
+                </div>
+              );
+            }) : (
+              <p className="py-12 text-center text-sm text-slate-500">{t('No stock alerts. Inventory looks good.')}</p>
+            )}
+          </div>
+        </Section>
+      </div>
+
+      <Section
+        title={t('Orders for this day')}
+        subtitle={`${dailyData.orders.length.toLocaleString()} ${t('transactions')}`}
+        action={onNavigate && user?.role !== 'admin' && (
+          <button
+            type="button"
+            onClick={() => onNavigate('orders')}
+            className="text-sm font-semibold text-primary-600 hover:text-primary-700"
+          >
+            {t('View all orders')}
+          </button>
+        )}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+              <tr>
+                <th className="px-5 py-3 font-semibold">{t('Order')}</th>
+                <th className="px-5 py-3 font-semibold">{t('Customer')}</th>
+                <th className="px-5 py-3 font-semibold">{t('Items')}</th>
+                <th className="px-5 py-3 font-semibold">{t('Payment')}</th>
+                <th className="px-5 py-3 text-right font-semibold">{t('Total')}</th>
+                <th className="px-5 py-3 text-right font-semibold">{t('Time')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {dailyData.orders.length ? dailyData.orders.map(({ order_process: order, items: orderItems = [] }) => {
+                const customer = order.customer_id == null
+                  ? null
+                  : dailyData.customersById.get(String(order.customer_id));
+                const customerName = customer
+                  ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim()
+                  : t('Walk-in Customer');
+                const quantity = orderItems.reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+                return (
+                  <tr key={order.order_process_id} className="text-sm hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-5 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                      #{order.order_process_id}
+                    </td>
+                    <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{customerName || t('Walk-in Customer')}</td>
+                    <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{quantity.toLocaleString()}</td>
+                    <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{t(paymentLabel(order.payment_method))}</td>
+                    <td className="px-5 py-3 text-right font-semibold text-slate-800 dark:text-slate-100">
+                      {formatMoney(order.total_amount)}
+                    </td>
+                    <td className="px-5 py-3 text-right text-slate-500">{formatDateTime(order.created_at)}</td>
+                  </tr>
+                );
+              }) : (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500">
+                    {t('No orders recorded for this day.')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Section>
     </div>
   );
 };

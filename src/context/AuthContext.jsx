@@ -26,7 +26,7 @@ export const AuthProvider = ({ children }) => {
                 } else {
                     setUser(parsedUser);
                 }
-            } catch (e) {
+            } catch {
                 localStorage.removeItem('pos_user');
                 setUser(null);
             }
@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
                 // Fallback: try candidate first, then casior (original logic)
                 try {
                     data = await API.loginCandidate(email, password);
-                } catch (err) {
+                } catch {
                     data = await API.loginCasior(email, password);
                 }
             }
@@ -56,7 +56,7 @@ export const AuthProvider = ({ children }) => {
                 // Professional user mapping from DB tables
                 const userData = {
                     ...data.data.user,
-                    role: data.data.role,
+                    role: data.data.role === 'cashier' ? 'admin' : data.data.role,
                     // Handle name construction based on what's available in the table
                     name: data.data.user.first_name
                         ? (data.data.user.first_name + ' ' + (data.data.user.last_name || ''))
