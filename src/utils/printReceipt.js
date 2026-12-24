@@ -1,3 +1,11 @@
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+}[character]));
+
 export const generateReceiptHtml = (orderData) => {
     if (!orderData) return '<html><body><h1>Error: No Order Data</h1></body></html>';
 
@@ -35,11 +43,18 @@ export const generateReceiptHtml = (orderData) => {
     const discountLabel = discountType === 'percentage'
         ? `Order discount (${parseFloat(discountValue || 0)}%)`
         : 'Order discount';
+    const safeOrderId = escapeHtml(orderId);
+    const safeOperatorName = escapeHtml(user?.name || 'Admin');
+    const safeDate = escapeHtml(date);
+    const safeTime = escapeHtml(time);
+    const safeCustomerName = escapeHtml(customer ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim() : 'Walk-in');
+    const safeCustomerPhone = customer?.phone_number ? escapeHtml(customer.phone_number) : '';
+    const safePaymentMethod = escapeHtml(paymentMethod.replace('_', ' '));
 
     return `
         <html>
             <head>
-                <title>Receipt #${orderId}</title>
+                <title>Receipt #${safeOrderId}</title>
                 <style>
                     @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&family=Noto+Sans+Sinhala:wght@400;700&display=swap');
                     
@@ -164,18 +179,18 @@ export const generateReceiptHtml = (orderData) => {
 
                     <table class="meta-table">
                         <tr>
-                            <td>INV: #${orderId}</td>
-                            <td class="text-right">OP: ${user?.name || 'Admin'}</td>
+                            <td>INV: #${safeOrderId}</td>
+                            <td class="text-right">OP: ${safeOperatorName}</td>
                         </tr>
                         <tr>
-                            <td>DATE: ${date}</td>
-                            <td class="text-right">TIME: ${time}</td>
+                            <td>DATE: ${safeDate}</td>
+                            <td class="text-right">TIME: ${safeTime}</td>
                         </tr>
                     </table>
 
                     <div class="customer-info">
-                        <span class="bold">CUSTOMER:</span> ${customer ? `${customer.first_name} ${customer.last_name || ''}` : 'Walk-in'}
-                        ${customer?.phone_number ? `<br/>TEL: ${customer.phone_number}` : ''}
+                        <span class="bold">CUSTOMER:</span> ${safeCustomerName}
+                        ${safeCustomerPhone ? `<br/>TEL: ${safeCustomerPhone}` : ''}
                     </div>
 
                     <table class="table">
@@ -195,7 +210,7 @@ export const generateReceiptHtml = (orderData) => {
                                 return `
                                 <tr>
                                     <td>
-                                        <span class="item-name">${item.sinhala_name || item.item_name || item.name}</span>
+                                        <span class="item-name">${escapeHtml(item.sinhala_name || item.item_name || item.name)}</span>
                                         <span class="item-meta">RS ${unitPrice.toFixed(2)} /unit</span>
                                         ${unitDiscount > 0 ? `<span class="item-meta">Discount RS ${unitDiscount.toFixed(2)} /unit</span>` : ''}
                                     </td>
@@ -245,7 +260,7 @@ export const generateReceiptHtml = (orderData) => {
                         <table>
                             <tr>
                                 <td>PAYMENT METHOD:</td>
-                                <td class="text-right uppercase">${paymentMethod.replace('_', ' ')}</td>
+                                <td class="text-right uppercase">${safePaymentMethod}</td>
                             </tr>
                             <tr>
                                 <td>${paymentMethod === 'cash' || paymentMethod === 'partial_cash' ? 'CASH RECEIVED:' : 'AMOUNT PAID:'}</td>

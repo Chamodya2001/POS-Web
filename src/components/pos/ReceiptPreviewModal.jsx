@@ -3,7 +3,7 @@ import { Printer, X, CheckCircle2 } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { generateReceiptHtml } from '../../utils/printReceipt';
 
-const ReceiptPreviewModal = ({ isOpen, onClose, orderData }) => {
+const ReceiptPreviewModal = ({ isOpen, onClose, orderData, isHistorical = false }) => {
     const iframeRef = useRef(null);
     const [printing, setPrinting] = useState(false);
 
@@ -35,15 +35,17 @@ const ReceiptPreviewModal = ({ isOpen, onClose, orderData }) => {
                         className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] border border-slate-200"
                     >
                         {/* Status Banner */}
-                        <div className="bg-emerald-50 px-6 py-3 flex items-center justify-center gap-2 border-b border-emerald-100">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            <span className="text-sm font-semibold text-emerald-700">Payment Processed Successfully</span>
+                        <div className={`px-6 py-3 flex items-center justify-center gap-2 border-b ${isHistorical ? 'bg-slate-50 border-slate-200' : 'bg-emerald-50 border-emerald-100'}`}>
+                            <CheckCircle2 className={`w-4 h-4 ${isHistorical ? 'text-slate-500' : 'text-emerald-600'}`} />
+                            <span className={`text-sm font-semibold ${isHistorical ? 'text-slate-700' : 'text-emerald-700'}`}>
+                                {isHistorical ? `${orderData.orderStatus || 'Order'} · Order details` : 'Payment Processed Successfully'}
+                            </span>
                         </div>
 
                         {/* Simple Header */}
                         <div className="p-6 flex items-center justify-between">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-800">Print Bill</h2>
+                                <h2 className="text-xl font-bold text-slate-800">{isHistorical ? 'Order Details & Bill' : 'Print Bill'}</h2>
                                 <p className="text-sm text-slate-500 font-medium">Order Reference: #{orderData.orderId}</p>
                             </div>
                             <button
