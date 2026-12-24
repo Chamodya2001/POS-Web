@@ -18,6 +18,7 @@ import { useProducts } from '../context/ProductContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { API } from '../services/appService';
+import { getLowStockItems } from '../utils/stockAlerts';
 
 const EMPTY_ARRAY = [];
 
@@ -243,10 +244,7 @@ const Dashboard = ({ onNavigate }) => {
   }, [orders, profitItems, profitPeriod, selectedProfitMonth, today]);
 
   const stockAlerts = useMemo(
-    () => items
-      .filter((item) => Number(item.current_quantity || 0) <= Number(item.low_stock_alert || 0))
-      .sort((a, b) => Number(a.current_quantity || 0) - Number(b.current_quantity || 0))
-      .slice(0, 5),
+    () => getLowStockItems(items).slice(0, 5),
     [items],
   );
   const outOfStockCount = items.filter((item) => Number(item.current_quantity || 0) <= 0).length;
