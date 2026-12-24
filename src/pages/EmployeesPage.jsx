@@ -9,7 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
 import { API } from '../services/appService';
-import Swal from "sweetalert2";
+import { confirmAction, showToast } from '../utils/notifications';
 
 // Employee Card Component for Sidebar
 const EmployeeCard = ({ employee, isSelected, isDarkMode, onClick }) => (
@@ -140,50 +140,42 @@ export default function EmployeesPage({ onAddEmployee }) {
         try {
             const response = await API.updateEmployee(selectedEmployee.casior_id, payload);
             if (response && response.success) {
-                Swal.fire({
-                    title: 'Success!',
-                    text: 'Employee updated successfully.',
-                    icon: 'success',
-                    timer: 2000,
-                    showConfirmButton: false
-                });
+                showToast('success', 'Employee updated successfully.');
 
                 // Update local list with the new data from server
                 setEmployees(prev => prev.map(emp =>
                     emp.casior_id === selectedEmployee.casior_id ? response.data : emp
                 ));
                 setSelectedEmployee(response.data);
+            } else {
+                showToast('error', response?.message || 'Employee update failed.');
             }
         } catch (err) {
             console.error("Failed to update", err);
             // Show more helpful error message if data available
             const errorMsg = err.data ? Object.entries(err.data).map(([k, v]) => `${k}: ${v}`).join(', ') : 'Update failed.';
-            Swal.fire('Validation Error', errorMsg || 'Please check your input fields.', 'error');
+            showToast('error', errorMsg || 'Please check your input fields.');
         } finally {
             setLoading(false);
         }
     };
 
     const handleDelete = async () => {
-        const result = await Swal.fire({
-            title: 'Are you sure?',
-            text: "This action cannot be undone!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#3b82f6',
-            confirmButtonText: 'Yes, delete member'
+        const confirmed = await confirmAction({
+            title: 'Delete this employee?',
+            text: 'This action cannot be undone.',
+            confirmButtonText: 'Delete employee',
         });
 
-        if (result.isConfirmed) {
+        if (confirmed) {
             try {
                 await API.deleteEmployee(selectedEmployee.casior_id);
                 setEmployees(prev => prev.filter(emp => emp.casior_id !== selectedEmployee.casior_id));
                 setSelectedEmployee(null);
-                Swal.fire('Deleted!', 'Employee removed successfully.', 'success');
+                showToast('success', 'Employee removed successfully.');
             } catch (err) {
                 console.error("Delete failed", err);
-                Swal.fire('Error', 'Delete failed.', 'error');
+                showToast('error', err.message || 'Employee deletion failed.');
             }
         }
     };

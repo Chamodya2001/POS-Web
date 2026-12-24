@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
     Building2, Mail, Phone, MapPin,
-    User, Save, ArrowLeft, Shield,
-    CheckCircle2, AlertCircle
+    User, Save, ArrowLeft, Shield
 } from 'lucide-react';
-import clsx from 'clsx';
 import { API } from '../services/appService';
 import { useAuth } from '../context/AuthContext';
+import { showToast } from '../utils/notifications';
 
 
 export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
@@ -24,7 +23,6 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
     });
 
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
 
     useEffect(() => {
         if (supplierToEdit) {
@@ -51,8 +49,6 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
-        setMessage({ type: '', text: '' });
-
         try {
             // Prepare data for API - ensure phone is an array and candidate_id is present
             const payload = {
@@ -62,8 +58,7 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
             };
 
             if (!payload.candidate_id) {
-                 setMessage({ type: 'error', text: 'Authentication error: Missing candidate identification.' });
-                 setLoading(false);
+                 showToast('error', 'Authentication error: Missing candidate identification.');
                  return;
             }
 
@@ -85,12 +80,12 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
             }
 
             if (response.success) {
-                setMessage({ type: 'success', text: `Supplier ${supplierToEdit ? 'updated' : 'registered'} successfully!` });
+                showToast('success', `Supplier ${supplierToEdit ? 'updated' : 'registered'} successfully!`);
                 if (onSuccess) {
                     setTimeout(() => onSuccess(), 1500);
                 }
             } else {
-                setMessage({ type: 'error', text: response.message || 'Operation failed.' });
+                showToast('error', response.message || 'Operation failed.');
             }
         } catch (error) {
             console.error('Error submitting supplier form:', error);
@@ -105,7 +100,7 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
                 }
             }
 
-            setMessage({ type: 'error', text: errorMsg });
+            showToast('error', errorMsg);
         } finally {
             setLoading(false);
         }
@@ -131,15 +126,6 @@ export default function AddSupplierPage({ supplierToEdit, onBack, onSuccess }) {
                     </div>
                 </div>
 
-                {message.text && (
-                    <div className={clsx(
-                        "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium animate-in zoom-in duration-300 shadow-sm",
-                        message.type === 'success' ? "bg-green-50 text-green-700 border border-green-100" : "bg-red-50 text-red-700 border border-red-100"
-                    )}>
-                        {message.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                        {message.text}
-                    </div>
-                )}
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">

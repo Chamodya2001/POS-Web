@@ -2,20 +2,18 @@ import React, { useState, useEffect } from 'react';
 import {
     Package, Calendar, Building2,
     ArrowLeft, Save, ShoppingCart,
-    DollarSign, Hash, CheckCircle2,
-    AlertCircle, Search, PlusCircle
+    DollarSign, Hash, Search, PlusCircle
 } from 'lucide-react';
 import { API } from '../services/appService';
 
-import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { showToast } from '../utils/notifications';
 
 export default function AddStockPage({ onBack, onSuccess }) {
     const { t } = useLanguage();
     const { user } = useAuth();
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
 
     const [products, setProducts] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
@@ -62,8 +60,6 @@ export default function AddStockPage({ onBack, onSuccess }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
-        setMessage({ type: '', text: '' });
-
         try {
             // Update the item quantity and stoke_price
             const selectedItem = products.find(p => p.item_id === parseInt(formData.item_id));
@@ -83,14 +79,14 @@ export default function AddStockPage({ onBack, onSuccess }) {
             });
 
             if (response.success) {
-                setMessage({ type: 'success', text: 'Stock updated successfully!' });
+                showToast('success', 'Stock updated successfully!');
                 if (onSuccess) setTimeout(onSuccess, 1500);
             } else {
                 throw new Error(response.message || 'Failed to update stock in system.');
             }
         } catch (error) {
             console.error('Stock update error:', error);
-            setMessage({ type: 'error', text: error.message || 'Stock update failed. Please try again.' });
+            showToast('error', error.message || 'Stock update failed. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -112,15 +108,6 @@ export default function AddStockPage({ onBack, onSuccess }) {
                     </div>
                 </div>
 
-                {message.text && (
-                    <div className={clsx(
-                        "flex items-center gap-2 px-5 py-3 rounded-2xl text-sm font-bold animate-in zoom-in duration-300 shadow-sm",
-                        message.type === 'success' ? "bg-green-50 text-green-700 border border-green-100" : "bg-red-50 text-red-700 border border-red-100"
-                    )}>
-                        {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-                        {message.text}
-                    </div>
-                )}
             </div>
 
             <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">

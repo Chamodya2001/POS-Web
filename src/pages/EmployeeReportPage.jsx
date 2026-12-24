@@ -8,6 +8,7 @@ import clsx from 'clsx';
 import * as XLSX from 'xlsx';
 import { API } from '../services/appService';
 import { useAuth } from '../context/AuthContext';
+import { confirmAction, showToast } from '../utils/notifications';
 
 // Professional Employee Card Component
 const EmployeeCardSelector = ({ employee, isSelected, isDarkMode, onClick, onDelete }) => (
@@ -400,14 +401,20 @@ export default function EmployeeReportPage() {
     }, [selectedEmployee]);
 
     const handleDeleteEmployee = async (id) => {
-        if (window.confirm('Remove this employee from the system?')) {
+        const confirmed = await confirmAction({
+            title: 'Remove this employee?',
+            text: 'This employee will be removed from the system.',
+            confirmButtonText: 'Remove employee',
+        });
+        if (confirmed) {
             try {
                 await API.deleteEmployee(id);
                 setEmployees(prev => prev.filter(emp => emp.casior_id !== id));
                 if (selectedEmployee?.casior_id === id) setSelectedEmployee(null);
+                showToast('success', 'Employee removed successfully.');
             } catch (err) {
                 console.error("Failed to delete employee", err);
-                alert("Failed to delete employee");
+                showToast('error', err.message || 'Failed to delete employee.');
             }
         }
     };

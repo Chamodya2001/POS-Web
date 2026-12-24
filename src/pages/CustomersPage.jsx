@@ -1,22 +1,23 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Plus, Filter, Mail, Phone, MoreHorizontal, ShoppingBag, Star, Calendar, MapPin, Grid, List, Trash2, CheckCircle2, XCircle, X } from 'lucide-react';
+import { Search, Plus, Filter, Mail, Phone, MoreHorizontal, ShoppingBag, Star, Calendar, MapPin, Grid, List, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useProducts } from '../context/ProductContext';
 import { API } from '../services/appService';
 import { getCustomerOrderMetrics } from '../utils/customerMetrics';
+import { showToast } from '../utils/notifications';
 
 
 
-const sendCustomerMessage = async (user, customerName, customerEmail, customerLoan, onNotify) => {
+const sendCustomerMessage = async (user, customerName, customerEmail, customerLoan) => {
     
     if (!user) {
         console.error("User not authenticated. Cannot send message.");
-        onNotify?.('error', 'User not authenticated. Cannot send message.');
+        showToast('error', 'User not authenticated. Cannot send message.');
         return;
     }
 
     if (!customerEmail) {
-        onNotify?.('error', 'This customer does not have an email address.');
+        showToast('error', 'This customer does not have an email address.');
         return;
     }
 
@@ -39,29 +40,21 @@ const sendCustomerMessage = async (user, customerName, customerEmail, customerLo
 
         if (isSuccess) {
             const message = response?.message || `Message sent to ${customerName} successfully!`;
-            if (onNotify) {
-                onNotify('success', message);
-            } else {
-                alert(message);
-            }
+            showToast('success', message);
         } else {
             const message = response?.message || `Failed to send message to ${customerName}.`;
-            if (onNotify) {
-                onNotify('error', message);
-            } else {
-                alert(message);
-            }
+            showToast('error', message);
         }
 
         return response;
     } catch (error) {
         console.error("Error sending customer message:", error);
-        onNotify?.('error', error?.message || `Failed to send message to ${customerName}.`);
+        showToast('error', error?.message || `Failed to send message to ${customerName}.`);
         return { success: false, message: error?.message };
     }
 };
 
-const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNotify }) => {
+const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user }) => {
     const [isSending, setIsSending] = useState(false);
     const hasLoan = customer?.loan > 0;
 
@@ -70,7 +63,7 @@ const CustomerCard = ({ customer, onViewProfile, onDelete, canDelete, user, onNo
 
         setIsSending(true);
         try {
-            await sendCustomerMessage(user, customer.name, customer.email, customer.loan, onNotify);
+            await sendCustomerMessage(user, customer.name, customer.email, customer.loan);
         } finally {
             setIsSending(false);
         }
@@ -169,23 +162,8 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
     const [purchaseFilter, setPurchaseFilter] = useState('all');
     const [loanFilter, setLoanFilter] = useState('all');
     const [sortBy, setSortBy] = useState('name');
-    const [notification, setNotification] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState({ show: false, customerId: null, customerName: null });
     const [isDeleting, setIsDeleting] = useState(false);
-
-    const showNotification = (type, message) => {
-        setNotification({ type, message });
-    };
-
-    useEffect(() => {
-        if (!notification) return undefined;
-
-        const timer = setTimeout(() => {
-            setNotification(null);
-        }, 3500);
-
-        return () => clearTimeout(timer);
-    }, [notification]);
 
     useEffect(() => {
         const fetchCustomers = async () => {
@@ -237,7 +215,7 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
         
         // Check if customer has outstanding loans
         if (customer?.loan > 0) {
-            showNotification('error', `Cannot delete customer with outstanding loan balance of RS ${customer.loan.toFixed(2)}. Please settle the loan first.`);
+            showToast('error', `Cannot delete customer with outstanding loan balance of RS ${customer.loan.toFixed(2)}. Please settle the loan first.`);
             return;
         }
         
@@ -252,11 +230,11 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
             await API.deleteCustomer(deleteConfirm.customerId);
             
             setCustomers(prev => prev.filter(c => c.id !== deleteConfirm.customerId));
-            showNotification('success', `Customer "${deleteConfirm.customerName}" deleted successfully!`);
+            showToast('success', `Customer "${deleteConfirm.customerName}" deleted successfully!`);
             setDeleteConfirm({ show: false, customerId: null, customerName: null });
         } catch (error) {
             const errorMsg = error?.response?.data?.message || error?.message || 'Failed to delete customer';
-            showNotification('error', errorMsg);
+            showToast('error', errorMsg);
         } finally {
             setIsDeleting(false);
         }
@@ -338,31 +316,6 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
                                 )}
                             </button>
                         </div>
-                    </div>
-                </div>
-            )}
-
-            {notification && (
-                <div className="fixed top-4 right-4 z-50 w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-top-2 fade-in duration-300">
-                    <div className={`rounded-xl border px-4 py-3 shadow-xl backdrop-blur-sm flex items-start gap-3 ${notification.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-900'}`}>
-                        {notification.type === 'success' ? (
-                            <CheckCircle2 className="w-5 h-5 mt-0.5 text-emerald-600" />
-                        ) : (
-                            <XCircle className="w-5 h-5 mt-0.5 text-red-600" />
-                        )}
-
-                        <div className="flex-1">
-                            <p className="text-sm font-semibold">{notification.type === 'success' ? 'Success' : 'Error'}</p>
-                            <p className="text-sm opacity-90">{notification.message}</p>
-                        </div>
-
-                        <button
-                            onClick={() => setNotification(null)}
-                            className="p-1 rounded-md hover:bg-black/5 transition-colors"
-                            aria-label="Dismiss notification"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
                     </div>
                 </div>
             )}
@@ -468,7 +421,7 @@ export default function CustomersPage({ onAddCustomer, onViewProfile }) {
             ) : viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {filteredCustomers.map(customer => (
-                        <CustomerCard key={customer.id} customer={customer} onViewProfile={onViewProfile} onDelete={handleDelete} canDelete={canDelete} user={user} onNotify={showNotification} />
+                        <CustomerCard key={customer.id} customer={customer} onViewProfile={onViewProfile} onDelete={handleDelete} canDelete={canDelete} user={user} />
                     ))}
                     {filteredCustomers.length === 0 && (
                         <div className="col-span-full text-center py-20 bg-white rounded-3xl border border-dashed border-slate-200">

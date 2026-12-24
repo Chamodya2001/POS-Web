@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
     Store, ArrowRight, Lock, Mail, Loader2,
-    AlertCircle, ArrowLeft, Shield, CheckCircle,
+    ArrowLeft, Shield, CheckCircle,
     User, LayoutDashboard, BarChart3, Users,
     Globe, Sparkles, KeyRound
 } from 'lucide-react';
-import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import clsx from 'clsx';
+import { showToast } from '../utils/notifications';
 
 export default function LoginPage({ onBack }) {
     // View state: 'login', 'forgot', 'otp', 'reset-password', 'reset-success'
@@ -19,7 +20,6 @@ export default function LoginPage({ onBack }) {
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
 
     // UI states
-    const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
     const { login } = useAuth();
@@ -32,7 +32,6 @@ export default function LoginPage({ onBack }) {
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        setError('');
         setLoading(true);
 
         try {
@@ -40,7 +39,7 @@ export default function LoginPage({ onBack }) {
         } catch (err) {
             // Display specific error message from server if available, otherwise fallback
             const errorMessage = err.message || (typeof err === 'object' ? err.message : null) || 'Connection failed. Please check your network and try again.';
-            setError(errorMessage);
+            showToast('error', errorMessage);
         } finally {
             setLoading(false);
         }
@@ -48,19 +47,17 @@ export default function LoginPage({ onBack }) {
 
     const handleForgotSubmit = async (e) => {
         e.preventDefault();
-        setError('');
         setLoading(false);
-        setError('Password reset is not configured. Please contact your system administrator.');
+        showToast('error', 'Password reset is not configured. Please contact your system administrator.');
     };
 
     const handleOtpSubmit = async (e) => {
         e.preventDefault();
-        setError('');
         setLoading(true);
         setTimeout(() => {
             setLoading(false);
             if (otp.join('').length !== 6) {
-                setError('Please enter a valid 6-digit security code');
+                showToast('error', 'Please enter a valid 6-digit security code.');
                 return;
             }
             setView('reset-password');
@@ -156,7 +153,7 @@ export default function LoginPage({ onBack }) {
                     </div>
 
                     <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold uppercase tracking-widest border-t border-white/5 pt-10">
-                        <p>&copy; 2026 LoopPOS Systems Incorporated</p>
+                        <p>&copy; 2026 KcdPOS Systems Incorporated</p>
                         <div className="flex gap-8">
                             <span className="hover:text-blue-400 cursor-pointer transition-colors">Privacy Shield</span>
                             <span className="hover:text-blue-400 cursor-pointer transition-colors">Compliance</span>
@@ -240,20 +237,6 @@ export default function LoginPage({ onBack }) {
                             </div>
 
                             <form onSubmit={handleLogin} className="space-y-6">
-                                <AnimatePresence mode="wait">
-                                    {error && (
-                                        <Motion.div
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{ opacity: 1, height: 'auto' }}
-                                            exit={{ opacity: 0, height: 0 }}
-                                            className="p-5 bg-red-500/5 border border-red-500/20 rounded-[1.5rem] flex items-start gap-4 text-red-400 text-sm leading-relaxed"
-                                        >
-                                            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                                            <span className="font-semibold">{error}</span>
-                                        </Motion.div>
-                                    )}
-                                </AnimatePresence>
-
                                 <div className="space-y-6">
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] ml-1">Registry Email</label>

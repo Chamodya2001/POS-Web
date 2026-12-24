@@ -57,6 +57,30 @@
   @apply bg-white/80 backdrop-blur-md border-b border-white/20;
 }
 
+.app-toast.swal2-toast {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 16%);
+}
+
+.app-toast.swal2-toast .swal2-title {
+  margin: 0 0 0 0.5rem;
+  color: #0f172a;
+  font-family: Inter, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.app-toast.swal2-toast .swal2-html-container {
+  margin: 0.25rem 0 0 0.5rem;
+  color: #475569;
+  font-family: Inter, sans-serif;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
 @supports (height: 100dvh) {
   .mobile-bottom-nav {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));

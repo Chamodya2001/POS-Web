@@ -4,9 +4,9 @@ import {
     Shield, Save, ArrowLeft, UserPlus,
     CreditCard
 } from 'lucide-react';
-import clsx from 'clsx';
 import { API } from '../services/appService';
 import { useAuth } from '../context/AuthContext';
+import { showToast } from '../utils/notifications';
 
 
 export default function AddCustomerPage() {
@@ -28,7 +28,6 @@ export default function AddCustomerPage() {
     const [loading, setLoading] = useState(false);
     const [cashiers, setCashiers] = useState([]);
     const [cashiersLoading, setCashiersLoading] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
 
     useEffect(() => {
         if (user?.role !== 'super_admin' || !user?.candidate_id) return undefined;
@@ -53,7 +52,7 @@ export default function AddCustomerPage() {
             .catch((error) => {
                 console.error('Failed to load cashiers for customer registration', error);
                 if (isActive) {
-                    setMessage({ type: 'error', text: error.message || 'Unable to load active cashiers.' });
+                    showToast('error', error.message || 'Unable to load active cashiers.');
                 }
             })
             .finally(() => {
@@ -77,16 +76,15 @@ export default function AddCustomerPage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!formData.casior_id) {
-            setMessage({ type: 'error', text: 'Select an active cashier before registering the customer.' });
+            showToast('error', 'Select an active cashier before registering the customer.');
             return;
         }
         setLoading(true);
-        setMessage({ type: '', text: '' });
 
         try {
             const response = await API.addCustomer(formData);
             if (!response.success) throw new Error(response.message || 'Customer registration failed.');
-            setMessage({ type: 'success', text: 'Customer registered successfully!' });
+            showToast('success', 'Customer registered successfully!');
             // Reset form after successful submission
             setFormData({
                 first_name: "",
@@ -103,10 +101,7 @@ export default function AddCustomerPage() {
         } catch (error) {
             console.error('Error submitting customer form:', error);
             if (error.message === 'Duplicate entry' || error.status === 409) {
-                setMessage({
-                    type: 'error',
-                    text: error.message || 'Customer with this NIC already exists.'
-                });
+                showToast('error', error.message || 'Customer with this NIC already exists.');
             } else if (error.status === 422 || error.data) {
                 const errorData = error.data || error;
                 const errorMessages = typeof errorData === 'object'
@@ -114,12 +109,9 @@ export default function AddCustomerPage() {
                         .map(([field, errors]) => `${field}: ${Array.isArray(errors) ? errors.join(', ') : errors}`)
                         .join(' | ')
                     : error.message;
-                setMessage({
-                    type: 'error',
-                    text: errorMessages || 'Validation failed. Please check your inputs.'
-                });
+                showToast('error', errorMessages || 'Validation failed. Please check your inputs.');
             } else {
-                setMessage({ type: 'error', text: error.message || 'Registration failed.' });
+                showToast('error', error.message || 'Registration failed.');
             }
         } finally {
             setLoading(false);
@@ -133,14 +125,6 @@ export default function AddCustomerPage() {
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Customer Registration</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400">Add a new customer to the loyalty program.</p>
                 </div>
-                {message.text && (
-                    <div className={clsx(
-                        "px-4 py-2 rounded-xl text-sm font-medium animate-in zoom-in duration-300",
-                        message.type === 'success' ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                    )}>
-                        {message.text}
-                    </div>
-                )}
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">

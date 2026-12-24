@@ -2,13 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
     X, Save, Package, Building2,
     Calendar, Plus, Minus, DollarSign,
-    CheckCircle2, AlertCircle, Loader2
+    Loader2
 } from 'lucide-react';
 import { API } from '../services/appService';
 
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { showToast } from '../utils/notifications';
 
 export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSuccess }) {
     const { user } = useAuth();
@@ -16,7 +17,6 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
 
     const [loading, setLoading] = useState(false);
     const [suppliers, setSuppliers] = useState([]);
-    const [message, setMessage] = useState({ type: '', text: '' });
 
     const [formData, setFormData] = useState({
         quantity_change: '',
@@ -53,7 +53,6 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                     quantity_change: ''
                 }));
             }
-            setMessage({ type: '', text: '' });
         }
     }, [fetchSuppliers, isOpen, item]);
 
@@ -76,7 +75,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
             });
 
             if (response.success) {
-                setMessage({ type: 'success', text: 'Inventory updated successfully!' });
+                showToast('success', 'Inventory updated successfully!');
                 setTimeout(() => {
                     onUpdateSuccess();
                     onClose();
@@ -85,7 +84,7 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                 throw new Error(response.message || "Update failed");
             }
         } catch (err) {
-            setMessage({ type: 'error', text: err.message || 'Inventory update failed.' });
+            showToast('error', err.message || 'Inventory update failed.');
         } finally {
             setLoading(false);
         }
@@ -117,16 +116,6 @@ export default function UpdateStockModal({ isOpen, onClose, item, onUpdateSucces
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-8">
-                    {message.text && (
-                        <div className={clsx(
-                            "mb-6 flex items-center gap-3 p-4 rounded-2xl text-sm font-bold animate-in slide-in-from-top-2",
-                            message.type === 'success' ? "bg-green-50 text-green-700 border border-green-100" : "bg-red-50 text-red-700 border border-red-100"
-                        )}>
-                            {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-                            {message.text}
-                        </div>
-                    )}
-
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         {/* Quantity Section */}
                         <div className="space-y-6">

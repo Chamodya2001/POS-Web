@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Tag, Plus, X, Image as ImageIcon } from 'lucide-react';
 import { useProducts } from '../../context/ProductContext';
 import { API } from '../../services/appService';
+import { showToast } from '../../utils/notifications';
 
 const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
     const { addCategory, uploadCategoryImage } = useProducts();
@@ -31,7 +32,7 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
                 throw new Error("Image upload failed.");
             }
         } catch (error) {
-            alert("Upload failed: " + error.message);
+            showToast('error', `Upload failed: ${error.message}`);
         } finally {
             setUploading(false);
         }
@@ -42,6 +43,7 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
         try {
             const cat = await addCategory(formData);
             if (cat) {
+                showToast('success', 'Category created successfully.');
                 if (onCategoryCreated) onCategoryCreated(cat);
                 setFormData({
                     category_name: '',
@@ -52,7 +54,7 @@ const CategoryModal = ({ isOpen, onClose, onCategoryCreated }) => {
                 onClose();
             }
         } catch (error) {
-            alert('Failed to add category: ' + error.message);
+            showToast('error', `Failed to add category: ${error.message}`);
         }
     };
 

@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
 import { API } from '../services/appService';
-import Swal from "sweetalert2";
+import { showToast } from '../utils/notifications';
 
 export default function AddEmploymentPage({ onBack }) {
     const { theme } = useTheme();
@@ -64,31 +64,22 @@ export default function AddEmploymentPage({ onBack }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!formData.candidate_id) {
-            Swal.fire('Error', 'Candidate ID is missing. Please log in again.', 'error');
+            showToast('error', 'Candidate ID is missing. Please log in again.');
             return;
         }
 
         setLoading(true);
 
         try {
-            await API.addEmployee(formData);
-            await Swal.fire({
-                title: 'Success!',
-                text: 'Employee registered successfully.',
-                icon: 'success',
-                confirmButtonColor: '#3b82f6',
-                timer: 2000,
-                showConfirmButton: false
-            });
+            const response = await API.addEmployee(formData);
+            if (response?.success === false) {
+                throw new Error(response.message || 'Employee registration failed.');
+            }
+            showToast('success', 'Employee registered successfully.');
             if (onBack) onBack();
         } catch (error) {
             console.error("Error adding employee:", error);
-            Swal.fire({
-                title: 'Registration Failed',
-                text: error.message || 'Something went wrong during employee registration.',
-                icon: 'error',
-                confirmButtonColor: '#ef4444'
-            });
+            showToast('error', error.message || 'Something went wrong during employee registration.');
         } finally {
             setLoading(false);
         }

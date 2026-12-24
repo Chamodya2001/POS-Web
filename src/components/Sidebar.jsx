@@ -53,7 +53,7 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                 <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center shadow-lg shadow-primary-500/30">
                     <Store className="w-5 h-5 text-white" />
                 </div>
-                <span className="hidden md:block ml-3 font-bold text-lg text-slate-800 dark:text-white tracking-tight">LoopPOS</span>
+                <span className="hidden md:block ml-3 font-bold text-lg text-slate-800 dark:text-white tracking-tight">KcdPOS</span>
             </div>
 
             {/* Scrollable Navigation Area */}

@@ -8,6 +8,7 @@ import clsx from 'clsx';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { useProducts } from '../../context/ProductContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { showToast } from '../../utils/notifications';
 
 const CheckoutModal = ({
     isOpen,
@@ -30,7 +31,6 @@ const CheckoutModal = ({
     const { selectedCustomer } = useCart();
     const { user } = useAuth();
     const [isProcessing, setIsProcessing] = useState(false);
-    const [error, setError] = useState(null);
     const [cashiers, setCashiers] = useState([]);
     const [selectedCashierId, setSelectedCashierId] = useState('');
     const [cashiersLoading, setCashiersLoading] = useState(false);
@@ -63,7 +63,7 @@ const CheckoutModal = ({
             })
             .catch((fetchError) => {
                 console.error('Failed to load cashiers for checkout', fetchError);
-                if (isActive) setError(fetchError.message || 'Unable to load cashiers.');
+                if (isActive) showToast('error', t(fetchError.message || 'Unable to load cashiers.'));
             })
             .finally(() => {
                 if (isActive) setCashiersLoading(false);
@@ -72,7 +72,7 @@ const CheckoutModal = ({
         return () => {
             isActive = false;
         };
-    }, [isOpen, user?.candidate_id, user?.role]);
+    }, [isOpen, user?.candidate_id, user?.role, t]);
 
     if (!isOpen) return null;
 
@@ -85,35 +85,33 @@ const CheckoutModal = ({
                 : orderTotal;
         const cashierId = user?.casior_id || selectedCashierId;
         if (!cashierId) {
-            setError('Select the cashier handling this sale.');
+            showToast('error', t('Select the cashier handling this sale.'));
             return;
         }
         if (paymentMethod === 'cash') {
             if (!Number.isFinite(tenderedCash) || tenderedCash < 0) {
-                setError('Enter a valid cash received amount.');
+                showToast('error', t('Enter a valid cash received amount.'));
                 return;
             }
             if (cashPaymentType === 'full' && amountPaid < orderTotal) {
-                setError('Cash received is less than the total. Choose partial payment or enter enough cash.');
+                showToast('error', t('Cash received is less than the total. Choose partial payment or enter enough cash.'));
                 return;
             }
             if (cashPaymentType === 'partial' && amountPaid <= 0) {
-                setError('Enter the cash amount received.');
+                showToast('error', t('Enter the cash amount received.'));
                 return;
             }
         }
         if (paymentMethod === 'loan' && !selectedCustomer) {
-            setError('Select a customer before creating an outstanding balance.');
+            showToast('error', t('Select a customer before creating an outstanding balance.'));
             return;
         }
         if (amountPaid < orderTotal && !selectedCustomer) {
-            setError('Select a customer before creating an outstanding balance.');
+            showToast('error', t('Select a customer before creating an outstanding balance.'));
             return;
         }
 
         setIsProcessing(true);
-        setError(null);
-
         try {
             const refinedPaymentMethod = paymentMethod === 'cash'
                 ? amountPaid < orderTotal ? 'partial_cash' : 'cash'
@@ -179,10 +177,10 @@ const CheckoutModal = ({
                     receiptData: receiptData
                 });
             } else {
-                setError(response.message || "Failed to save order");
+                showToast('error', t(response.message || 'Failed to save order'));
             }
         } catch (err) {
-            setError(err?.message || "Failed to process payment. Please try again.");
+            showToast('error', t(err?.message || 'Failed to process payment. Please try again.'));
             console.error(err);
         } finally {
             refreshProducts();
@@ -228,7 +226,6 @@ const CheckoutModal = ({
                                 value={selectedCashierId}
                                 onChange={(event) => {
                                     setSelectedCashierId(event.target.value);
-                                    setError(null);
                                 }}
                                 disabled={cashiersLoading || cashiers.length === 0}
                                 className="w-full p-3 bg-white border border-slate-200 rounded-xl text-sm disabled:bg-slate-100"
@@ -260,7 +257,6 @@ const CheckoutModal = ({
                                 key={method.id}
                                 onClick={() => {
                                     setPaymentMethod(method.id);
-                                    setError(null);
                                 }}
                                 className={clsx(
                                     "flex flex-col items-center justify-center p-4 rounded-xl border transition-all duration-200",
@@ -282,7 +278,6 @@ const CheckoutModal = ({
                                     onClick={() => {
                                         setCashPaymentType('full');
                                         setCashReceived(String(grandTotal));
-                                        setError(null);
                                     }}
                                     className={clsx(
                                         "flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all",
@@ -296,7 +291,6 @@ const CheckoutModal = ({
                                 <button
                                     onClick={() => {
                                         setCashPaymentType('partial');
-                                        setError(null);
                                     }}
                                     className={clsx(
                                         "flex-1 py-2 px-4 rounded-lg text-sm font-bold transition-all",
@@ -318,7 +312,6 @@ const CheckoutModal = ({
                                             type="button"
                                             onClick={() => {
                                                 setCashReceived(amount.toFixed(2));
-                                                setError(null);
                                             }}
                                             className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-primary-300 hover:text-primary-700"
                                         >
@@ -392,12 +385,6 @@ const CheckoutModal = ({
                         </div>
                     )}
 
-                    {error && (
-                        <div className="p-3 bg-red-50 border border-red-100 rounded-xl flex items-center gap-2 text-red-600 slide-in-from-top-2 animate-in duration-200">
-                            <X className="w-4 h-4 shrink-0" />
-                            <p className="text-xs font-bold">{t(error)}</p>
-                        </div>
-                    )}
                 </div>
 
                 <div className="p-6 border-t border-slate-100 bg-slate-50">

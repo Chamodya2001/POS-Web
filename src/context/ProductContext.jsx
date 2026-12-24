@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { API } from "../services/appService";
 import { useAuth } from "./AuthContext";
+import { showToast } from "../utils/notifications";
 
 
 const ProductContext = createContext(null);
@@ -149,10 +150,13 @@ export const ProductProvider = ({ children }) => {
       // Prepare backend payload from UI product shape
       const payload = buildBackendPayload(product);
       payload.current_quantity = Number(product.current_quantity ?? 0);
-      await API.addProduct(payload);
+      const response = await API.addProduct(payload);
+      if (!response?.success) {
+        throw new Error(response?.message || "Product creation failed.");
+      }
       
       await fetchData();
-      alert("Product saved successfully");
+      showToast("success", "Product saved successfully.");
     
     } catch (err) {
       console.error("Failed to add product:", err);
@@ -287,7 +291,10 @@ export const ProductProvider = ({ children }) => {
   const deleteCategory = async (id) => {
     try {
       const categoryId = categories.find((category) => String(category.id) === String(id))?.originalId ?? id;
-      await API.deleteCategory(categoryId);
+      const response = await API.deleteCategory(categoryId);
+      if (response?.success === false) {
+        throw new Error(response.message || "Category deletion failed.");
+      }
       setCategories(prev => prev.filter(c => String(c.originalId) !== String(categoryId)));
     } catch (err) {
       console.error("Failed to delete category:", err);

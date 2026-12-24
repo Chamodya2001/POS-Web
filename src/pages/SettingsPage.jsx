@@ -17,6 +17,7 @@ import { API } from "../services/appService";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
+import { showToast } from "../utils/notifications";
 
 const SECTIONS = [
   { id: "general", label: "General", icon: Building2 },
@@ -88,7 +89,6 @@ export default function SettingsPage() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileNotice, setProfileNotice] = useState(null);
   const [showStockAlerts, setShowStockAlerts] = useState(() =>
     readNotificationPreferences(user).showStockAlerts,
   );
@@ -98,7 +98,6 @@ export default function SettingsPage() {
     confirm: "",
   });
   const [changingPassword, setChangingPassword] = useState(false);
-  const [securityNotice, setSecurityNotice] = useState(null);
   const fileInputRef = useRef(null);
   const hasOwnerAccount = user?.role === "super_admin" && Boolean(user?.candidate_id);
 
@@ -142,26 +141,22 @@ export default function SettingsPage() {
     event.target.value = "";
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setProfileNotice({ type: "error", text: "Choose a JPG, PNG, or WebP image." });
+      showToast("error", "Choose a JPG, PNG, or WebP image.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setProfileNotice({ type: "error", text: "The image must be 5 MB or smaller." });
+      showToast("error", "The image must be 5 MB or smaller.");
       return;
     }
     setSelectedImage(file);
     setPreviewUrl(URL.createObjectURL(file));
     setRemoveImage(false);
-    setProfileNotice(null);
   };
 
   const handleSaveProfile = async (event) => {
     event.preventDefault();
     if (!hasOwnerAccount) {
-      setProfileNotice({
-        type: "error",
-        text: "Only the shop owner can update store details.",
-      });
+      showToast("error", "Only the shop owner can update store details.");
       return;
     }
 
@@ -171,15 +166,11 @@ export default function SettingsPage() {
       .filter(Boolean)
       .map(Number);
     if (!phoneNumbers.length || phoneNumbers.some((phone) => !Number.isSafeInteger(phone))) {
-      setProfileNotice({
-        type: "error",
-        text: "Enter at least one valid phone number. Separate multiple numbers with commas.",
-      });
+      showToast("error", "Enter at least one valid phone number. Separate multiple numbers with commas.");
       return;
     }
 
     setSavingProfile(true);
-    setProfileNotice(null);
     let imageUploadError = null;
     try {
       let imageCode = removeImage ? null : profile.image_code;
@@ -220,14 +211,13 @@ export default function SettingsPage() {
       setProfile((current) => ({ ...current, image_code: imageCode }));
       setSelectedImage(null);
       setRemoveImage(false);
-      setProfileNotice(imageUploadError
-        ? {
-            type: "error",
-            text: `Store details saved, but the profile image could not be uploaded: ${imageUploadError}`,
-          }
-        : { type: "success", text: "Store profile saved." });
+      if (imageUploadError) {
+        showToast("error", `Store details saved, but the profile image could not be uploaded: ${imageUploadError}`);
+      } else {
+        showToast("success", "Store profile saved.");
+      }
     } catch (error) {
-      setProfileNotice({ type: "error", text: getErrorMessage(error) });
+      showToast("error", getErrorMessage(error));
     } finally {
       setSavingProfile(false);
     }
@@ -241,16 +231,12 @@ export default function SettingsPage() {
 
   const handlePasswordChange = async (event) => {
     event.preventDefault();
-    setSecurityNotice(null);
     if (passwords.next !== passwords.confirm) {
-      setSecurityNotice({ type: "error", text: "The new passwords do not match." });
+      showToast("error", "The new passwords do not match.");
       return;
     }
     if (passwords.next.length < 8 || passwords.next.length > 128) {
-      setSecurityNotice({
-        type: "error",
-        text: "Your new password must be between 8 and 128 characters.",
-      });
+      showToast("error", "Your new password must be between 8 and 128 characters.");
       return;
     }
 
@@ -272,18 +258,13 @@ export default function SettingsPage() {
         throw new Error(response?.message || "Could not update your password.");
       }
       setPasswords({ current: "", next: "", confirm: "" });
-      setSecurityNotice({ type: "success", text: "Password updated successfully." });
+      showToast("success", "Password updated successfully.");
     } catch (error) {
-      setSecurityNotice({ type: "error", text: getErrorMessage(error) });
+      showToast("error", getErrorMessage(error));
     } finally {
       setChangingPassword(false);
     }
   };
-
-  const noticeClass = (notice) =>
-    notice?.type === "success"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
-      : "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300";
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-2 pb-12">
@@ -470,12 +451,6 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                {profileNotice && (
-                  <p role={profileNotice.type === "error" ? "alert" : "status"} className={clsx("rounded-xl border px-4 py-3 text-sm", noticeClass(profileNotice))}>
-                    {profileNotice.text}
-                  </p>
-                )}
-
                 <div className="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
                   <button
                     type="submit"
@@ -553,11 +528,6 @@ export default function SettingsPage() {
                       required
                     />
                   </div>
-                  {securityNotice && (
-                    <p role={securityNotice.type === "error" ? "alert" : "status"} className={clsx("rounded-xl border px-4 py-3 text-sm", noticeClass(securityNotice))}>
-                      {securityNotice.text}
-                    </p>
-                  )}
                   <button
                     type="submit"
                     disabled={changingPassword}

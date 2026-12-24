@@ -14,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { API } from "../services/appService";
 import AddProductPage from "./AddProductPage";
 import clsx from "clsx";
+import { confirmAction, showToast } from "../utils/notifications";
 
 export default function ProductsPage({ initialCategoryId, onClearFilter }) {
   const {
@@ -100,23 +101,27 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
       setIsEditProduct(false);
       setUpdatedProductData({});
       setOriginalProductData({});
+      showToast("success", "Product updated successfully.");
     } catch (error) {
-      alert(error.message || "Failed to update product and stock.");
+      showToast("error", error.message || "Failed to update product and stock.");
     } finally {
       setSavingProduct(false);
     }
   };
 
   const handleArchiveProduct = async (product) => {
-    const confirmed = window.confirm(
-      `Archive "${product.name}"? It will be hidden from sales and product lists, but its stock history will be kept.`
-    );
+    const confirmed = await confirmAction({
+      title: `Archive "${product.name}"?`,
+      text: "It will be hidden from sales and product lists, but its stock history will be kept.",
+      confirmButtonText: "Archive product",
+    });
     if (!confirmed) return;
 
     try {
       await deleteProduct(product.id);
+      showToast("success", "Product archived successfully.");
     } catch (error) {
-      alert(error.message || "Failed to archive product.");
+      showToast("error", error.message || "Failed to archive product.");
     }
   };
 

@@ -10,6 +10,7 @@ import { API } from '../services/appService';
 import { useAuth } from '../context/AuthContext';
 import { useProducts } from '../context/ProductContext';
 import { getCustomerOrderMetrics } from '../utils/customerMetrics';
+import { showToast } from '../utils/notifications';
 
 
 export default function CustomerProfilePage({ customerId, onBack }) {
@@ -26,7 +27,6 @@ export default function CustomerProfilePage({ customerId, onBack }) {
     const [paymentMethod, setPaymentMethod] = useState('cash');
     const [paymentReference, setPaymentReference] = useState('');
     const [paymentNote, setPaymentNote] = useState('');
-    const [paymentError, setPaymentError] = useState('');
     const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
     const orderMetrics = useMemo(
@@ -87,7 +87,6 @@ export default function CustomerProfilePage({ customerId, onBack }) {
         setPaymentMethod('cash');
         setPaymentReference('');
         setPaymentNote('');
-        setPaymentError('');
         setShowPaymentModal(true);
     };
 
@@ -95,12 +94,11 @@ export default function CustomerProfilePage({ customerId, onBack }) {
         event.preventDefault();
         const amount = Number(paymentAmount);
         if (!candidateId || !Number.isFinite(amount) || amount <= 0) {
-            setPaymentError('Enter a valid payment amount.');
+            showToast('error', 'Enter a valid payment amount.');
             return;
         }
 
         setIsSubmittingPayment(true);
-        setPaymentError('');
         try {
             const response = await API.payCustomerLoan(customer.customer_id, {
                 candidate_id: candidateId,
@@ -119,10 +117,9 @@ export default function CustomerProfilePage({ customerId, onBack }) {
             }));
             setLoanPayments((current) => [response.data.payment, ...current]);
             setShowPaymentModal(false);
+            showToast('success', 'Loan payment recorded successfully.');
         } catch (requestError) {
-            setPaymentError(
-                requestError?.message || 'Unable to record the loan payment. Please try again.',
-            );
+            showToast('error', requestError?.message || 'Unable to record the loan payment. Please try again.');
         } finally {
             setIsSubmittingPayment(false);
         }
@@ -393,7 +390,6 @@ export default function CustomerProfilePage({ customerId, onBack }) {
                                 <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={500} rows={2} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                             </label>
                         </div>
-                        {paymentError && <p role="alert" className="mt-4 text-sm text-red-600">{paymentError}</p>}
                         <div className="mt-6 flex justify-end gap-3">
                             <button type="button" onClick={() => setShowPaymentModal(false)} disabled={isSubmittingPayment} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
                                 Cancel

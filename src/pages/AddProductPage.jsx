@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { API } from '../services/appService';
 import config from '../helper/config';
 import { useAuth } from '../context/AuthContext';
+import { showToast } from '../utils/notifications';
 
 
 
@@ -95,7 +96,7 @@ export default function AddProductPage({ onBack }) {
     const handleSave = async () => {
         try {
             if (!formData.category) {
-                alert("Please select a category");
+                showToast('error', 'Please select a category.');
                 return;
             }
 
@@ -125,7 +126,7 @@ export default function AddProductPage({ onBack }) {
 
         } catch (error) {
             console.error("Save failed:", error);
-            alert(error.message || "Failed to save product");
+            showToast('error', error.message || 'Failed to save product.');
         } finally {
             setLoading(false);
         }
@@ -150,7 +151,7 @@ export default function AddProductPage({ onBack }) {
 
         } catch (err) {
             console.error("Image upload failed:", err);
-            alert("Image upload failed");
+            showToast('error', 'Image upload failed.');
         }
     };
 

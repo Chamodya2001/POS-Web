@@ -32,7 +32,7 @@ const Navbar = ({ onLoginClick }) => {
                         <ShoppingCart className="text-white w-6 h-6" />
                     </div>
                     <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300">
-                        LoopPOS
+                        KcdPOS
                     </span>
                 </div>
 
@@ -232,7 +232,7 @@ export default function LandingPage({ onStart }) {
                             <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
                                 <ShoppingCart className="text-white w-5 h-5" />
                             </div>
-                            <span className="text-xl font-bold text-white tracking-tight">LoopPOS</span>
+                            <span className="text-xl font-bold text-white tracking-tight">KcdPOS</span>
                         </div>
                         <p className="max-w-xs mb-8">Empowering small and medium businesses with professional retail tools.</p>
                         <div className="flex gap-4">
@@ -266,7 +266,7 @@ export default function LandingPage({ onStart }) {
                     </div>
                 </div>
                 <div className="max-w-7xl mx-auto pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs tracking-wide">
-                    <p>© 2026 LoopPOS Technologies. All rights reserved.</p>
+                    <p>© 2026 KcdPOS Technologies. All rights reserved.</p>
                     <div className="flex gap-8">
                         <span>Built with ❤️ for Retailers</span>
                     </div>

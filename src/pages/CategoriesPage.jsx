@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
 
 import CategoryModal from '../components/inventory/CategoryModal';
+import { showToast } from '../utils/notifications';
 
 export default function CategoriesPage({ onViewItems }) {
     const { categories, deleteCategory, loading } = useProducts();
@@ -21,6 +22,15 @@ export default function CategoriesPage({ onViewItems }) {
     const filteredCategories = categories.filter(cat =>
         (cat.name || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    const handleDeleteCategory = async (categoryId) => {
+        try {
+            await deleteCategory(categoryId);
+            showToast('success', 'Category deleted successfully.');
+        } catch (error) {
+            showToast('error', error.message || 'Failed to delete category.');
+        }
+    };
 
     if (loading) {
         return (
@@ -96,7 +106,7 @@ export default function CategoriesPage({ onViewItems }) {
                                 </div>
                                 {user?.role !== 'admin' && (
                                     <button
-                                        onClick={() => deleteCategory(category.id)}
+                                        onClick={() => handleDeleteCategory(category.id)}
                                         className="p-2 text-slate-300 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
                                     >
                                         <Trash2 className="w-4 h-4" />
@@ -189,7 +199,7 @@ export default function CategoriesPage({ onViewItems }) {
                                             </button>
                                             {user?.role !== 'admin' && (
                                                 <button
-                                                    onClick={() => deleteCategory(category.id)}
+                                                    onClick={() => handleDeleteCategory(category.id)}
                                                     className="p-2 text-slate-400 hover:text-red-600 rounded-xl transition-all"
                                                 >
                                                     <Trash2 className="w-4 h-4" />

@@ -3,6 +3,7 @@ import { Search, Plus, Filter, Mail, Phone, MoreHorizontal, Building2, MapPin, G
 import API from '../services/appService';
 import { useAuth } from '../context/AuthContext';
 import clsx from 'clsx';
+import { confirmAction, showToast } from '../utils/notifications';
 
 
 const SupplierCard = ({ supplier, onEdit, onDelete, canDelete }) => (
@@ -99,16 +100,23 @@ export default function SuppliersPage({ onAddSupplier, onEditSupplier }) {
 
     const handleDelete = async (id) => {
         if (!canDelete) return;
-        if (!window.confirm('Are you sure you want to delete this supplier?')) return;
+        const confirmed = await confirmAction({
+            title: 'Delete this supplier?',
+            text: 'This action cannot be undone.',
+            confirmButtonText: 'Delete supplier',
+        });
+        if (!confirmed) return;
 
         try {
             const response = await API.deleteSupplier(id);
-            if (response.success || response) {
-                setSuppliers(prev => prev.filter(s => s.id !== id));
+            if (response === false || response?.success === false) {
+                throw new Error(response.message || 'Unable to delete supplier.');
             }
+            setSuppliers(prev => prev.filter(s => s.id !== id));
+            showToast('success', 'Supplier deleted successfully.');
         } catch (err) {
             console.error("Delete failed", err);
-            setError(err.message || 'Unable to delete supplier. Please try again.');
+            showToast('error', err.message || 'Unable to delete supplier. Please try again.');
         }
     };
 
