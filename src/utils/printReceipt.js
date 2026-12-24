@@ -155,10 +155,9 @@ export const generateReceiptHtml = (orderData) => {
             <body>
                 <div class="container">
                     <div class="header text-center">
-                        <div class="shop-name">BL STORE</div>
-                        <div class="shop-info">බී.එල්. කුළුබඩු වෙළඳසැල<br/>
+                        <div class="shop-name">NEW FANCY COSMETICS</div>
                         Hospital Road, Aralaganwila<br/>
-                        TEL: 075-6500000 | 078-6500000</div>
+                        TEL: 071-2400471</div>
                     </div>
 
                     <div class="divider"></div>
