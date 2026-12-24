@@ -22,7 +22,7 @@ const Header = ({ onTabChange }) => {
     }, []);
 
     return (
-        <header className="h-16 glass-effect dark:bg-slate-900/80 dark:border-slate-800 flex items-center justify-between px-4 md:px-8 fixed top-0 right-0 left-20 md:left-64 z-50 transition-all duration-300 backdrop-blur-md">
+        <header className="h-16 glass-effect dark:bg-slate-900/80 dark:border-slate-800 flex items-center justify-between px-3 sm:px-4 md:px-8 fixed top-0 right-0 left-0 md:left-64 z-50 transition-all duration-300 backdrop-blur-md">
 
             {/* Search Bar - hidden on mobile */}
             <div className="hidden md:flex items-center flex-1 max-w-lg">
@@ -36,7 +36,7 @@ const Header = ({ onTabChange }) => {
                 </div>
             </div>
 
-            <div className="flex items-center gap-4 md:gap-6 ml-auto">
+            <div className="flex items-center gap-1.5 sm:gap-4 md:gap-6 ml-auto">
                 <div className="hidden md:flex items-center gap-2 text-slate-500 dark:text-slate-400 text-sm font-medium bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700 transition-colors">
                     <Calendar className="w-4 h-4" />
                     <span>{new Date().toLocaleDateString(language === 'si' ? 'si-LK' : 'en-US', {

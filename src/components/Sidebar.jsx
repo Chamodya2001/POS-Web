@@ -46,7 +46,8 @@ const Sidebar = ({ activeTab, onTabChange }) => {
     });
 
     return (
-        <div className="h-screen w-20 md:w-64 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 flex flex-col transition-all duration-300 z-50 fixed left-0 top-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+        <>
+        <div className="hidden md:flex h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 flex-col transition-all duration-300 z-50 fixed left-0 top-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
             {/* Sidebar Header */}
             <div className="h-16 flex items-center justify-center md:justify-start md:px-6 border-b border-slate-100 dark:border-slate-800 shrink-0">
                 <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center shadow-lg shadow-primary-500/30">
@@ -157,6 +158,37 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                 </button>
             </div>
         </div>
+        <nav aria-label="Mobile navigation" className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-50 flex md:hidden overflow-x-auto border-t border-slate-200 bg-white/95 px-2 pt-2 shadow-[0_-4px_24px_rgba(0,0,0,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+            {menuItems.flatMap(item => item.children || [item]).map(item => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+
+                return (
+                    <button
+                        key={item.id}
+                        onClick={() => onTabChange(item.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={clsx(
+                            "flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-medium",
+                            isActive
+                                ? "text-primary-600 dark:text-primary-400"
+                                : "text-slate-500 dark:text-slate-400"
+                        )}
+                    >
+                        <Icon className="h-5 w-5" />
+                        <span className="max-w-full truncate">{t(item.label)}</span>
+                    </button>
+                );
+            })}
+            <button
+                onClick={logout}
+                className="flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-500 dark:text-slate-400"
+            >
+                <LogOut className="h-5 w-5" />
+                <span>{t('Logout')}</span>
+            </button>
+        </nav>
+        </>
     );
 };
 

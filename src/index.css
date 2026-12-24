@@ -56,3 +56,9 @@
 .glass-effect {
   @apply bg-white/80 backdrop-blur-md border-b border-white/20;
 }
+
+@supports (height: 100dvh) {
+  .mobile-bottom-nav {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}

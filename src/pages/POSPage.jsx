@@ -6,14 +6,14 @@ const POSPage = () => {
     const barcodeInputRef = useRef(null);
 
     return (
-        <div className="flex flex-col md:flex-row h-full gap-4 pb-4">
+        <div className="flex min-h-full flex-col gap-4 pb-4 md:h-full md:min-h-0 md:flex-row">
             {/* Left Side - Products */}
-            <div className="flex-1 min-w-0 h-full overflow-hidden">
+            <div className="h-[65vh] min-w-0 shrink-0 overflow-hidden md:h-full md:flex-1">
                 <ProductGrid barcodeInputRef={barcodeInputRef} />
             </div>
 
             {/* Right Side - Cart */}
-            <div className="w-full md:w-[400px] xl:w-[450px] shrink-0 h-full">
+            <div className="h-[70vh] w-full shrink-0 md:h-full md:w-[400px] xl:w-[450px]">
                 <CartPanel onReceiptClose={() => barcodeInputRef.current?.focus()} />
             </div>
         </div>

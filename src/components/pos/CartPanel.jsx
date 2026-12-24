@@ -501,7 +501,7 @@ const CartPanel = ({ onReceiptClose }) => {
     };
 
     return (
-        <div className="flex flex-col h-full bg-white rounded-l-2xl border-l border-slate-200 shadow-2xl relative z-30 overflow-hidden">
+        <div className="flex h-full flex-col overflow-hidden rounded-t-2xl border-t border-slate-200 bg-white shadow-2xl relative z-30 md:rounded-l-2xl md:rounded-t-none md:border-l md:border-t-0">
             <div className="p-4 border-b border-slate-100">
                 <div className="flex items-center justify-between mb-3">
                     <div className="flex items-baseline gap-2">
