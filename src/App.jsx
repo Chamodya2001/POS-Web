@@ -28,23 +28,40 @@ import { LanguageProvider } from './context/LanguageContext';
 
 const AppContent = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const activeTabRef = React.useRef('dashboard');
+  const navigationHistoryRef = React.useRef([]);
   const [currentView, setCurrentView] = useState('landing');
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [selectedStockId, setSelectedStockId] = useState(null);
+  const [requestedProductEditId, setRequestedProductEditId] = useState(null);
   const { user } = useAuth();
   const [lastUserRole, setLastUserRole] = React.useState(null);
 
+  const navigateToTab = (nextTab) => {
+    if (activeTabRef.current === nextTab) return;
+    navigationHistoryRef.current.push(activeTabRef.current);
+    activeTabRef.current = nextTab;
+    setActiveTab(nextTab);
+  };
+
+  const navigateBack = (fallbackTab = user?.role === 'admin' ? 'pos' : 'dashboard') => {
+    const previousTab = navigationHistoryRef.current.pop() || fallbackTab;
+    activeTabRef.current = previousTab;
+    setActiveTab(previousTab);
+  };
+
   React.useEffect(() => {
     if (user && user.role !== lastUserRole) {
-      if (user.role === 'admin') {
-        setActiveTab('pos');
-      } else if (user.role === 'super_admin' && !lastUserRole) {
-        setActiveTab('dashboard');
-      }
+      const initialTab = user.role === 'admin' ? 'pos' : 'dashboard';
+      navigationHistoryRef.current = [];
+      activeTabRef.current = initialTab;
+      setActiveTab(initialTab);
       setLastUserRole(user.role);
     } else if (!user) {
+      navigationHistoryRef.current = [];
+      activeTabRef.current = 'dashboard';
       setLastUserRole(null);
     }
   }, [user, lastUserRole]);
@@ -61,16 +78,16 @@ const AppContent = () => {
 
   // If logged in, show app layout
   return (
-    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+    <Layout activeTab={activeTab} onTabChange={navigateToTab}>
       {activeTab === 'pos' && <POSPage />}
-      {activeTab === 'dashboard' && <Dashboard onNavigate={setActiveTab} />}
+      {activeTab === 'dashboard' && <Dashboard onNavigate={navigateToTab} />}
       {activeTab === 'orders' && user?.role !== 'admin' && <OrdersPage />}
       {activeTab === 'customers' && (
         <CustomersPage
-          onAddCustomer={() => setActiveTab('add-customer')}
+          onAddCustomer={() => navigateToTab('add-customer')}
           onViewProfile={(id) => {
             setSelectedCustomerId(id);
-            setActiveTab('customer-profile');
+            navigateToTab('customer-profile');
           }}
         />
       )}
@@ -78,29 +95,31 @@ const AppContent = () => {
         <ProductsPage
           initialCategoryId={selectedCategoryId}
           onClearFilter={() => setSelectedCategoryId(null)}
+          requestedProductEditId={requestedProductEditId}
+          onRequestedProductEditHandled={setRequestedProductEditId}
         />
       )}
       {activeTab === 'settings' && <SettingsPage />}
       {activeTab === 'employment' && user?.role !== 'admin' && (
-        <AddEmploymentPage onBack={() => setActiveTab('employees')} />
+        <AddEmploymentPage onBack={() => navigateBack('employees')} />
       )}
       {activeTab === 'employee-report' && user?.role !== 'admin' && <EmployeeReportPage />}
-      {activeTab === 'add-customer' && <AddCustomerPage />}
-      {activeTab === 'customer-profile' && <CustomerProfilePage customerId={selectedCustomerId} onBack={() => setActiveTab('customers')} />}
+      {activeTab === 'add-customer' && <AddCustomerPage onBack={() => navigateBack('customers')} />}
+      {activeTab === 'customer-profile' && <CustomerProfilePage customerId={selectedCustomerId} onBack={() => navigateBack('customers')} />}
       {activeTab === 'employees' && user?.role !== 'admin' && (
-        <EmployeesPage onAddEmployee={() => setActiveTab('employment')} />
+        <EmployeesPage onAddEmployee={() => navigateToTab('employment')} />
       )}
 
       {activeTab === 'suppliers' && (
         <SuppliersPage
           onAddSupplier={() => {
             setSelectedSupplier(null);
-            setActiveTab('add-supplier');
+            navigateToTab('add-supplier');
           }}
           onEditSupplier={(supplier) => {
             console.log("SuppliersPage: Edit button clicked for supplier", supplier);
             setSelectedSupplier(supplier);
-            setActiveTab('add-supplier');
+            navigateToTab('add-supplier');
           }}
         />
       )}
@@ -108,32 +127,37 @@ const AppContent = () => {
       {activeTab === 'add-supplier' && (
         <AddSupplierPage
           supplierToEdit={selectedSupplier}
-          onBack={() => setActiveTab('suppliers')}
-          onSuccess={() => setActiveTab('suppliers')}
+          onBack={() => navigateBack('suppliers')}
+          onSuccess={() => navigateBack('suppliers')}
         />
       )}
 
       {activeTab === 'stock' && (
         <StockManagementPage
-          onAddStock={() => setActiveTab('add-stock')}
+          onBack={() => navigateBack()}
+          onEditProduct={(productId) => {
+            setRequestedProductEditId(productId);
+            navigateToTab('products');
+          }}
+          onAddStock={() => navigateToTab('add-stock')}
           onViewHistory={(id) => {
             setSelectedStockId(id);
-            setActiveTab('stock-history');
+            navigateToTab('stock-history');
           }}
         />
       )}
 
       {activeTab === 'stock-history' && (
         <StockHistoryPage
-          onBack={() => setActiveTab('stock')}
+          onBack={() => navigateBack('stock')}
           productId={selectedStockId}
         />
       )}
 
       {activeTab === 'add-stock' && (
         <AddStockPage
-          onBack={() => setActiveTab('stock')}
-          onSuccess={() => setActiveTab('stock')}
+          onBack={() => navigateBack('stock')}
+          onSuccess={() => navigateBack('stock')}
         />
       )}
 
@@ -141,7 +165,7 @@ const AppContent = () => {
         <CategoriesPage
           onViewItems={(id) => {
             setSelectedCategoryId(id);
-            setActiveTab('products');
+            navigateToTab('products');
           }}
         />
       )}

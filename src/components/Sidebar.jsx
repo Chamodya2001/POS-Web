@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     LayoutDashboard, Store, ShoppingBag, Users,
     Settings, LogOut, Package, UserCheck, UserPlus, BarChart3, Building2, TrendingUp, Tag, ChevronDown
@@ -7,6 +7,10 @@ import clsx from 'clsx';
 
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useProducts } from '../context/ProductContext';
+
+const localDateValue = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const employeeItems = [
     { id: 'employees', icon: Users, label: 'Employee Details' },
@@ -16,6 +20,14 @@ const employeeItems = [
 const Sidebar = ({ activeTab, onTabChange }) => {
     const { logout, user } = useAuth();
     const { t } = useLanguage();
+    const { candidateAllData } = useProducts();
+    const todayOrderCount = useMemo(() => {
+        const today = localDateValue(new Date());
+        return (candidateAllData?.orders || []).filter((entry) => {
+            const createdAt = new Date(entry?.order_process?.created_at || '');
+            return !Number.isNaN(createdAt.getTime()) && localDateValue(createdAt) === today;
+        }).length;
+    }, [candidateAllData?.orders]);
     const isEmployeeActive = employeeItems.some(item => item.id === activeTab);
     const [employeeExpansion, setEmployeeExpansion] = useState(() => ({
         activeTab,
@@ -137,9 +149,13 @@ const Sidebar = ({ activeTab, onTabChange }) => {
                             <span className={clsx("hidden md:block ml-3 font-medium text-sm transition-transform duration-200", isActive ? "translate-x-1" : "group-hover:translate-x-1")}>
                                 {t(item.label)}
                             </span>
-                            {item.id === 'orders' && !isActive && (
-                                <span className="hidden md:flex ml-auto bg-red-500 text-white text-[10px] items-center justify-center w-5 h-5 rounded-full font-bold">
-                                    3
+                            {item.id === 'orders' && (
+                                <span
+                                    className="hidden md:flex ml-auto bg-red-500 text-white text-[10px] items-center justify-center min-w-5 h-5 px-1 rounded-full font-bold"
+                                    aria-label={`${todayOrderCount} orders today`}
+                                    title={`${todayOrderCount} orders today`}
+                                >
+                                    {todayOrderCount > 99 ? '99+' : todayOrderCount}
                                 </span>
                             )}
                         </button>

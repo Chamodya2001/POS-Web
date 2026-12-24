@@ -10,6 +10,7 @@ import {
   Plus,
   ShoppingBag,
   Store,
+  TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -96,9 +97,12 @@ const Dashboard = ({ onNavigate }) => {
   const [showStockAlerts] = useState(() => readShowStockAlerts(user));
 
   const items = candidateAllData?.items || EMPTY_ARRAY;
+  const profitItems = candidateAllData?.item_costs || items;
   const customers = candidateAllData?.customers || EMPTY_ARRAY;
   const orders = candidateAllData?.orders || EMPTY_ARRAY;
   const today = localDateValue(new Date());
+  const [profitPeriod, setProfitPeriod] = useState('day');
+  const [selectedProfitMonth, setSelectedProfitMonth] = useState(() => localDateValue(new Date()).slice(0, 7));
 
   const dailyData = useMemo(() => {
     const customersById = new Map(customers.map((customer) => [String(customer.customer_id), customer]));
@@ -167,6 +171,76 @@ const Dashboard = ({ onNavigate }) => {
       customersById,
     };
   }, [customers, items, orders, selectedDate, t]);
+
+  const profitData = useMemo(() => {
+    const productsById = new Map(profitItems.map((item) => [String(item.item_id), item]));
+    let sales = 0;
+    let baseCost = 0;
+    let discounts = 0;
+    let orderCount = 0;
+    let missingCostLines = 0;
+
+    orders.forEach((entry) => {
+      const order = entry?.order_process;
+      if (!order?.created_at || (order.status_id != null && Number(order.status_id) !== 1)) return;
+
+      const createdAt = new Date(order.created_at);
+      if (Number.isNaN(createdAt.getTime())) return;
+      const orderDate = localDateValue(createdAt);
+      const inPeriod = profitPeriod === 'day'
+        ? orderDate === today
+        : profitPeriod === 'month'
+          ? orderDate.slice(0, 7) === selectedProfitMonth
+          : orderDate.slice(0, 4) === today.slice(0, 4);
+      if (!inPeriod) return;
+
+      const orderItems = Array.isArray(entry.items) ? entry.items : [];
+      const lineSales = orderItems.reduce((total, line) => {
+        const quantity = Math.max(Number(line.quantity) || 0, 0);
+        const unitPrice = Math.max(Number(line.price) || 0, 0);
+        const unitDiscount = Math.max(Number(line.discount) || 0, 0);
+        return total + Math.max(unitPrice - unitDiscount, 0) * quantity;
+      }, 0);
+      const lineDiscounts = orderItems.reduce(
+        (total, line) => total + Math.max(Number(line.discount) || 0, 0) * Math.max(Number(line.quantity) || 0, 0),
+        0,
+      );
+      const orderSales = order.total_amount != null && Number.isFinite(Number(order.total_amount))
+        ? Number(order.total_amount)
+        : Math.max(lineSales - Number(order.discount_amount || 0), 0);
+      const recordedDiscounts = Math.max(Number(order.item_discount_amount) || 0, lineDiscounts)
+        + Math.max(Number(order.discount_amount) || 0, 0);
+      const subtotalDiscounts = Math.max(
+        (Number(order.subtotal_amount) || 0) - orderSales,
+        0,
+      );
+
+      sales += orderSales;
+      discounts += Math.max(recordedDiscounts, subtotalDiscounts);
+      orderCount += 1;
+
+      orderItems.forEach((line) => {
+        const quantity = Math.max(Number(line.quantity) || 0, 0);
+        if (quantity === 0) return;
+
+        const product = productsById.get(String(line.item_id));
+        if (!product || product.stoke_price == null || !Number.isFinite(Number(product.stoke_price))) {
+          missingCostLines += 1;
+          return;
+        }
+        baseCost += Number(product.stoke_price) * quantity;
+      });
+    });
+
+    return {
+      sales,
+      baseCost,
+      discounts,
+      orderCount,
+      missingCostLines,
+      profit: missingCostLines ? null : sales - baseCost,
+    };
+  }, [orders, profitItems, profitPeriod, selectedProfitMonth, today]);
 
   const stockAlerts = useMemo(
     () => items
@@ -325,6 +399,79 @@ const Dashboard = ({ onNavigate }) => {
           tone="bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300"
         />
       </div>
+
+      <Section
+        title={`${t('Shop profit')}${profitPeriod === 'month' ? ` · ${new Date(`${selectedProfitMonth}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}` : ''}`}
+        subtitle={t('Profit is net sales after discounts minus product base costs. Outstanding balances are treated as paid. Current product base prices are used.')}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900" role="group" aria-label={t('Profit period')}>
+              {[
+                { id: 'day', label: t('Today') },
+                { id: 'month', label: t('Month') },
+                { id: 'year', label: t('This year') },
+              ].map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={profitPeriod === id}
+                  onClick={() => setProfitPeriod(id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    profitPeriod === id
+                      ? 'bg-primary-600 text-white'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {profitPeriod === 'month' && (
+              <label className="flex items-center rounded-lg border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-900">
+                <span className="sr-only">{t('Choose month')}</span>
+                <input
+                  type="month"
+                  value={selectedProfitMonth}
+                  max={today.slice(0, 7)}
+                  onChange={(event) => setSelectedProfitMonth(event.target.value)}
+                  aria-label={t('Choose month')}
+                  className="min-w-0 bg-transparent px-1 py-1.5 text-xs text-slate-700 outline-none dark:text-slate-200"
+                />
+              </label>
+            )}
+          </div>
+        )}
+      >
+        <div className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl bg-emerald-50 p-4 dark:bg-emerald-950/30">
+            <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">{t('Net profit')}</p>
+            <p className="mt-2 text-2xl font-bold text-emerald-900 dark:text-emerald-100">
+              {profitData.profit == null ? t('Unavailable') : formatMoney(profitData.profit)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('Sales')}</p>
+            <p className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{formatMoney(profitData.sales)}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {profitData.orderCount.toLocaleString()} {t('transactions')}
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('Base cost')}</p>
+            <p className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{formatMoney(profitData.baseCost)}</p>
+            {profitData.missingCostLines > 0 && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                {profitData.missingCostLines} {t('sold order lines are missing a base cost')}
+              </p>
+            )}
+          </div>
+          <div className="rounded-xl bg-violet-50 p-4 dark:bg-violet-950/30">
+            <p className="text-sm font-medium text-violet-800 dark:text-violet-300">{t('Discounts')}</p>
+            <p className="mt-2 text-lg font-bold text-violet-900 dark:text-violet-100">{formatMoney(profitData.discounts)}</p>
+            <p className="mt-1 text-xs text-violet-700 dark:text-violet-300">{t('Product and order discounts')}</p>
+          </div>
+        </div>
+      </Section>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Section

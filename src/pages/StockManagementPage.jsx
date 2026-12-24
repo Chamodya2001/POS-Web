@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-    Package, Search, Plus, Filter,
+    Package, Search, Plus, Filter, ArrowLeft, Archive,
     ArrowUpRight, ArrowDownRight, History,
     TrendingUp, AlertTriangle, Calendar,
     Building2, MoreHorizontal, Edit2
@@ -11,6 +11,8 @@ import clsx from 'clsx';
 import UpdateStockModal from '../components/StockUpdateModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useProducts } from '../context/ProductContext';
+import { confirmAction, showToast } from '../utils/notifications';
 
 const StockStatCard = ({ title, value, subtext, icon: Icon, trend, color }) => (
     <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
@@ -34,13 +36,15 @@ const StockStatCard = ({ title, value, subtext, icon: Icon, trend, color }) => (
     </div>
 );
 
-export default function StockManagementPage({ onAddStock, onViewHistory }) {
+export default function StockManagementPage({ onBack, onAddStock, onViewHistory, onEditProduct }) {
     const { user } = useAuth();
+    const { deleteProduct } = useProducts();
     const { t } = useLanguage();
     const [stocks, setStocks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [openActionMenuId, setOpenActionMenuId] = useState(null);
 
     // Modal State
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
@@ -85,6 +89,24 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
         setIsUpdateModalOpen(true);
     };
 
+    const handleArchiveProduct = async (item) => {
+        setOpenActionMenuId(null);
+        const confirmed = await confirmAction({
+            title: `Archive "${item.name}"?`,
+            text: "It will be hidden from sales and product lists, but its stock history will be kept.",
+            confirmButtonText: "Archive product",
+        });
+        if (!confirmed) return;
+
+        try {
+            await deleteProduct(item.id);
+            await fetchStockData();
+            showToast('success', 'Product archived successfully.');
+        } catch (archiveError) {
+            showToast('error', archiveError.message || 'Failed to archive product.');
+        }
+    };
+
     const filteredStocks = stocks.filter(s =>
         (s.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (s.barcode || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -106,9 +128,19 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
     return (
         <div className="p-2 max-w-[1400px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Stock Management')}</h1>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Monitor and replenish your product inventory.</p>
+                <div className="flex items-start gap-3">
+                    <button
+                        type="button"
+                        onClick={onBack}
+                        aria-label="Back to previous page"
+                        className="mt-1 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </button>
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('Stock Management')}</h1>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Monitor and replenish your product inventory.</p>
+                    </div>
                 </div>
                 <div className="flex gap-3">
                     <button
@@ -258,15 +290,51 @@ export default function StockManagementPage({ onAddStock, onViewHistory }) {
                                                 <Plus className="w-4 h-4" />
                                             </button>
                                             <button
+                                                type="button"
                                                 title="View History"
+                                                aria-label={`View history for ${item.name}`}
                                                 onClick={() => onViewHistory(item.id)}
                                                 className="p-2 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
                                             >
                                                 <History className="w-4 h-4" />
                                             </button>
-                                            <button className="p-2 hover:text-slate-600 rounded-xl transition-all">
-                                                <MoreHorizontal className="w-4 h-4" />
+                                            <button
+                                                type="button"
+                                                title="More actions"
+                                                aria-label={`More actions for ${item.name}`}
+                                                aria-expanded={openActionMenuId === item.id}
+                                                onClick={() => setOpenActionMenuId(openActionMenuId === item.id ? null : item.id)}
+                                                className="p-2 hover:text-slate-600 rounded-xl transition-all"
+                                            >
+                                                <MoreHorizontal className={clsx("w-4 h-4 transition-transform", openActionMenuId === item.id && "rotate-90")} />
                                             </button>
+                                            {openActionMenuId === item.id && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        title="Edit product"
+                                                        aria-label={`Edit ${item.name}`}
+                                                        onClick={() => {
+                                                            setOpenActionMenuId(null);
+                                                            onEditProduct(item.id);
+                                                        }}
+                                                        className="p-2 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/10 rounded-xl transition-all"
+                                                    >
+                                                        <Edit2 className="w-4 h-4" />
+                                                    </button>
+                                                    {user?.role !== 'admin' && (
+                                                        <button
+                                                            type="button"
+                                                            title="Archive product"
+                                                            aria-label={`Archive ${item.name}`}
+                                                            onClick={() => handleArchiveProduct(item)}
+                                                            className="p-2 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-xl transition-all"
+                                                        >
+                                                            <Archive className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                </>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

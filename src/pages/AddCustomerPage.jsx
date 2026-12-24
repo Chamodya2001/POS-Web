@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/notifications';
 
 
-export default function AddCustomerPage() {
+export default function AddCustomerPage({ onBack }) {
     const { user } = useAuth();
 
     const [formData, setFormData] = useState({
@@ -121,9 +121,19 @@ export default function AddCustomerPage() {
     return (
         <div className="p-4 md:p-6 max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
             <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Customer Registration</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Add a new customer to the loyalty program.</p>
+                <div className="flex items-start gap-3">
+                    <button
+                        type="button"
+                        onClick={onBack}
+                        aria-label="Back to previous page"
+                        className="mt-1 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    >
+                        <ArrowLeft className="h-5 w-5" />
+                    </button>
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Customer Registration</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Add a new customer to the loyalty program.</p>
+                    </div>
                 </div>
             </div>
 

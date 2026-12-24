@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   X,
   Plus,
@@ -16,7 +16,12 @@ import AddProductPage from "./AddProductPage";
 import clsx from "clsx";
 import { confirmAction, showToast } from "../utils/notifications";
 
-export default function ProductsPage({ initialCategoryId, onClearFilter }) {
+export default function ProductsPage({
+  initialCategoryId,
+  onClearFilter,
+  requestedProductEditId,
+  onRequestedProductEditHandled,
+}) {
   const {
     products,
     deleteProduct,
@@ -75,13 +80,29 @@ export default function ProductsPage({ initialCategoryId, onClearFilter }) {
     setUpdatedProductData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleEditProduct = (product) => {
+  const handleEditProduct = useCallback((product) => {
     setSelectedProduct(product.id);
     setOriginalProductData(product);
     setUpdatedProductData({});
     setEditImagePreview(product.image || null);
     setIsEditProduct(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (requestedProductEditId == null) return;
+    const requestedProduct = products.find(
+      (product) => String(product.id) === String(requestedProductEditId),
+    );
+    if (!requestedProduct) return;
+
+    handleEditProduct(requestedProduct);
+    onRequestedProductEditHandled(null);
+  }, [
+    requestedProductEditId,
+    products,
+    handleEditProduct,
+    onRequestedProductEditHandled,
+  ]);
 
   const handleSaveProduct = async (event) => {
     event.preventDefault();
