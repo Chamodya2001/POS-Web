@@ -24,7 +24,7 @@ const CheckoutModal = ({
     onComplete,
 }) => {
 
-    const { setRefreshTrigger } = useProducts();
+    const { candidateAllData, setRefreshTrigger } = useProducts();
     const { t } = useLanguage();
 
     const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -168,6 +168,7 @@ const CheckoutModal = ({
                     remainingBalance: Number(response.data?.remaining_balance ?? Math.max(persistedTotal - persistedPaid, 0)),
                     paymentMethod: refinedPaymentMethod,
                     user: user,
+                    storeProfile: candidateAllData?.candidate || user,
                     customer: selectedCustomer
                 };
 

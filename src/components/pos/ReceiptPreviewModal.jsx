@@ -58,12 +58,12 @@ const ReceiptPreviewModal = ({ isOpen, onClose, orderData, isHistorical = false 
 
                         {/* Focused Preview Area */}
                         <div className="flex-1 bg-slate-50 p-8 flex justify-center overflow-y-auto">
-                            <div className="bg-white shadow-sm border border-slate-200" style={{ width: '80mm', minHeight: '120mm' }}>
+                            <div className="bg-white shadow-sm border border-slate-200" style={{ width: '58mm', minHeight: '120mm' }}>
                                 <iframe
                                     ref={iframeRef}
                                     title="Receipt Preview"
                                     className="w-full h-full border-none"
-                                    style={{ width: '80mm', height: '100%', minHeight: '800px' }}
+                                    style={{ width: '58mm', height: '100%', minHeight: '800px' }}
                                     srcDoc={receiptHtml}
                                 />
                             </div>

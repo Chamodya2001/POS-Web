@@ -146,6 +146,7 @@ export default function OrdersPage() {
             remainingBalance: Math.max(total - paid, 0),
             paymentMethod: process.payment_method || 'cash',
             user: { name: cashierName || 'Admin' },
+            storeProfile: candidateAllData?.candidate || user,
             customer,
             orderStatus: process.status_id === 1 ? 'Completed' : 'Processing',
             date: createdAt.toLocaleDateString('en-CA'),

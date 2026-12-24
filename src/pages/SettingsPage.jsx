@@ -42,6 +42,11 @@ const readNotificationPreferences = (user) => {
 const getErrorMessage = (error) =>
   error?.message || error?.data?.message || "Something went wrong. Please try again.";
 
+const formatPhoneNumber = (phone) => {
+  const digits = String(phone ?? "").replace(/\D/g, "");
+  return digits.length === 9 ? `0${digits}` : digits;
+};
+
 const Toggle = ({ enabled, onChange, label }) => (
   <button
     type="button"
@@ -106,7 +111,7 @@ export default function SettingsPage() {
       shop_name: user?.shop_name || "",
       email: user?.email || "",
       phone: Array.isArray(user?.phone_number)
-        ? user.phone_number.join(", ")
+        ? user.phone_number.map(formatPhoneNumber).join("/")
         : user?.phone_number || "",
       address: user?.address || "",
       image_code: user?.image_code || null,
@@ -161,12 +166,12 @@ export default function SettingsPage() {
     }
 
     const phoneNumbers = profile.phone
-      .split(/[,;\n]/)
+      .split(/[\/,;\n]+/)
       .map((phone) => phone.replace(/\D/g, ""))
       .filter(Boolean)
       .map(Number);
     if (!phoneNumbers.length || phoneNumbers.some((phone) => !Number.isSafeInteger(phone))) {
-      showToast("error", "Enter at least one valid phone number. Separate multiple numbers with commas.");
+      showToast("error", "Enter at least one valid phone number. Separate multiple numbers with /.");
       return;
     }
 
@@ -183,7 +188,7 @@ export default function SettingsPage() {
         try {
           const uploadResponse = await API.uploadCandidateImage(formData);
           if (!uploadResponse?.success || !uploadResponse.data?.image_code) {
-            throw new Error(uploadResponse?.message || "Profile image upload failed.");
+            throw new Error(uploadResponse?.message || "Store logo upload failed.");
           }
           imageCode = uploadResponse.data.image_code;
         } catch (error) {
@@ -212,7 +217,7 @@ export default function SettingsPage() {
       setSelectedImage(null);
       setRemoveImage(false);
       if (imageUploadError) {
-        showToast("error", `Store details saved, but the profile image could not be uploaded: ${imageUploadError}`);
+        showToast("error", `Store details saved, but the store logo could not be uploaded: ${imageUploadError}`);
       } else {
         showToast("success", "Store profile saved.");
       }
@@ -318,7 +323,7 @@ export default function SettingsPage() {
                 <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40 sm:flex-row sm:items-center">
                   <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-200 shadow-sm dark:border-slate-700 dark:bg-slate-700">
                     {previewUrl ? (
-                      <img src={previewUrl} alt="Store profile" className="h-full w-full object-cover" />
+                      <img src={previewUrl} alt="Store logo preview" className="h-full w-full object-cover" />
                     ) : (
                       <UserRound className="h-9 w-9 text-slate-400" aria-hidden="true" />
                     )}
@@ -326,7 +331,7 @@ export default function SettingsPage() {
                   <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-slate-900 dark:text-white">Store logo / profile image</h3>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      JPG, PNG, or WebP. Maximum file size: 5 MB.
+                      This image appears on printed receipts. JPG, PNG, or WebP, up to 5 MB.
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <input
@@ -398,7 +403,7 @@ export default function SettingsPage() {
                     value={profile.phone}
                     onChange={handleProfileChange}
                     required
-                    placeholder="e.g. 0771234567"
+                    placeholder="e.g. 0773152154/0712400471"
                     disabled={!hasOwnerAccount}
                     autoComplete="tel"
                   />

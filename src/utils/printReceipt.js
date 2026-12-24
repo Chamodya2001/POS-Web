@@ -1,3 +1,5 @@
+import { API } from '../services/appService';
+
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -26,6 +28,7 @@ export const generateReceiptHtml = (orderData) => {
         remainingBalance = Math.max(grandTotal - cashPaidAmount, 0),
         paymentMethod = 'cash',
         user = null,
+        storeProfile = user,
         customer = null,
         date = new Date().toLocaleDateString('en-CA'),
         time = new Date().toLocaleTimeString('en-US', { hour12: true })
@@ -50,72 +53,93 @@ export const generateReceiptHtml = (orderData) => {
     const safeCustomerName = escapeHtml(customer ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim() : 'Walk-in');
     const safeCustomerPhone = customer?.phone_number ? escapeHtml(customer.phone_number) : '';
     const safePaymentMethod = escapeHtml(paymentMethod.replace('_', ' '));
+    const shopName = storeProfile?.shop_name || 'NEW FANCY COSMETICS';
+    const shopAddress = storeProfile?.address || 'Hospital Road, Aralaganwila';
+    const shopPhone = Array.isArray(storeProfile?.phone_number)
+        ? storeProfile.phone_number.join(' / ')
+        : storeProfile?.phone_number || '071-2400471';
+    const safeShopName = escapeHtml(shopName);
+    const safeShopAddress = escapeHtml(shopAddress).replace(/\r?\n/g, '<br/>');
+    const safeShopPhone = escapeHtml(shopPhone);
+    const logoUrl = storeProfile?.image_code
+        ? escapeHtml(API.getCandidateImageUrl(storeProfile.image_code))
+        : '';
+    const logoInitials = escapeHtml(
+        shopName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
+    );
+    const totalDiscounts = parseFloat(itemDiscountAmount || 0) + parseFloat(discountAmount || 0);
 
     return `
         <html>
             <head>
                 <title>Receipt #${safeOrderId}</title>
                 <style>
-                    @import url('https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;700&family=Noto+Sans+Sinhala:wght@400;700&display=swap');
-                    
                     * { margin: 0; padding: 0; box-sizing: border-box; }
                     
                     body { 
-                        font-family: 'Inconsolata', 'Noto Sans Sinhala', monospace;
-                        width: 76mm;
+                        font-family: Arial, 'Noto Sans Sinhala', sans-serif;
+                        width: 58mm;
                         padding: 0;
                         margin: 0;
                         color: #000;
                         background: #fff;
-                        line-height: 1.1;
-                        font-size: 11px;
+                        line-height: 1.2;
+                        font-size: 10px;
                         -webkit-print-color-adjust: exact;
                     }
                     
                     .container {
-                        padding: 3mm;
+                        padding: 3mm 5mm;
                     }
 
                     .text-center { text-align: center; }
                     .text-right { text-align: right !important; }
                     .bold { font-weight: 700; }
                     
+                    .receipt-meta { display: flex; justify-content: space-between; font-size: 9px; margin-bottom: 5mm; }
                     .header { margin-bottom: 4px; }
-                    .shop-name { font-size: 18px; font-weight: 700; margin-top: 2mm; margin-bottom: 1mm; }
-                    .shop-info { font-size: 10px; color: #000; line-height: 1.2; }
+                    .logo {
+                        width: 25mm;
+                        height: 25mm;
+                        margin: 0 auto 2mm;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-family: Georgia, serif;
+                        font-size: 21px;
+                        font-style: italic;
+                        font-weight: 700;
+                    }
+                    .logo-image { width: 100%; height: 100%; object-fit: contain; }
+                    .shop-name { font-size: 16px; font-weight: 700; margin-top: 4mm; margin-bottom: 1mm; }
+                    .shop-info { font-size: 10px; color: #000; line-height: 1.3; }
                     
                     .divider { 
-                        border-top: 2px solid #000; 
-                        margin: 3px 0;
+                        border-top: 1px solid #000; 
+                        margin: 5px 0;
                     }
                     
                     .meta-table { 
                         width: 100%;
-                        font-size: 10px;
-                        margin-bottom: 3px;
-                        font-weight: 600;
-                    }
-
-                    .customer-info {
+                        border-collapse: collapse;
+                        font-size: 9px;
                         margin-bottom: 4px;
-                        padding: 3px 0; 
+                        font-weight: 600;
                         border-bottom: 1px solid #000;
-                        font-size: 11px;
                     }
+                    .meta-table td { padding: 2px 0; vertical-align: top; }
                     
-                    .table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+                    .table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
                     .table th { 
                         text-align: left;
-                        padding: 3px 0; 
+                        padding: 3px 1px; 
                         font-weight: 700;
-                        border-bottom: 1.5px solid #000;
-                        border-top: 1.5px solid #000;
-                        text-transform: uppercase;
+                        border-bottom: 1px solid #000;
                     }
                     .table td { 
-                        padding: 2px 0; 
+                        padding: 3px 1px; 
                         vertical-align: middle;
-                        border-bottom: 1px dotted #ccc;
+                        border-bottom: 1px solid #ddd;
                         overflow: hidden;
                     }
                     .table tr:last-child td { border-bottom: none; }
@@ -125,12 +149,11 @@ export const generateReceiptHtml = (orderData) => {
                     
                     .summary-table { 
                         width: 100%; 
-                        margin-top: 7px; 
-                        border-top: 1.5px solid #000;
+                        margin-top: 3px; 
                         border-collapse: collapse;
                     }
                     .summary-table td { 
-                        padding: 3px 0; 
+                        padding: 1px 0; 
                         vertical-align: baseline; 
                         line-height: normal;
                     }
@@ -138,67 +161,69 @@ export const generateReceiptHtml = (orderData) => {
                     .summary-table .amount { text-align: right; font-weight: 700; }
                     
                     .payable-row {
-                        border-top: 2px solid #000;
+                        border-top: 1px solid #000;
+                        border-bottom: 1px solid #000;
                     }
                     .payable-row td { 
-                        padding: 6px 0 !important; 
-                        font-size: 16px !important; 
+                        padding: 3px 0 !important; 
+                        font-size: 12px !important; 
                         font-weight: 700 !important;
                     }
 
                     .payment-box {
-                        margin-top: 5px;
-                        padding: 4px;
-                        border: 1px solid #000;
+                        margin-top: 2px;
+                        padding: 0;
                     }
                     .payment-box table { width: 100%; border-collapse: collapse; }
-                    .payment-box td { font-weight: 600; padding: 2px 0; font-size: 10px; vertical-align: baseline; }
+                    .payment-box td { font-weight: 600; padding: 1px 0; font-size: 9px; vertical-align: baseline; }
                     
                     .footer { 
-                        margin-top: 4px; 
+                        margin-top: 3px; 
                         text-align: center;
-                        font-size: 10px;
-                        padding-bottom: 2mm;
+                        font-size: 9px;
+                        padding-bottom: 1mm;
                     }
+                    .discount-total { border-top: 1px solid #000; font-size: 10px; }
                     
                     @media print {
-                        @page { margin: 0; }
-                        body { width: 100%; }
+                        @page { size: auto; margin: 0; }
+                        body { width: 58mm; height: auto; }
                     }
                 </style>
             </head>
             <body>
                 <div class="container">
+                      <td colspan="2">Sales Receipt #${safeOrderId}</td>
                     <div class="header text-center">
-                        <div class="shop-name">NEW FANCY COSMETICS</div>
-                        Hospital Road, Aralaganwila<br/>
-                        TEL: 071-2400471</div>
+                        <div class="logo">${logoUrl ? `<img class="logo-image" src="${logoUrl}" alt="${safeShopName} logo"/>` : logoInitials}</div>
+                        <div class="shop-name">${safeShopName}</div>
+                        <div class="shop-info">${safeShopAddress}<br/>${safeShopPhone}</div>
                     </div>
 
                     <div class="divider"></div>
 
                     <table class="meta-table">
                         <tr>
-                            <td>INV: #${safeOrderId}</td>
+                            <td>${safeDate} ${safeTime}</td>
                             <td class="text-right">OP: ${safeOperatorName}</td>
                         </tr>
+                        
+                        
                         <tr>
-                            <td>DATE: ${safeDate}</td>
-                            <td class="text-right">TIME: ${safeTime}</td>
+                            <td colspan="2">
+                                <span class="bold">CUSTOMER:</span> ${safeCustomerName}
+                                ${safeCustomerPhone ? `<br/>TEL: ${safeCustomerPhone}` : ''}
+                            </td>
                         </tr>
                     </table>
-
-                    <div class="customer-info">
-                        <span class="bold">CUSTOMER:</span> ${safeCustomerName}
-                        ${safeCustomerPhone ? `<br/>TEL: ${safeCustomerPhone}` : ''}
-                    </div>
 
                     <table class="table">
                         <thead>
                             <tr>
-                                <th style="width: 50%">ITEM</th>
-                                <th class="text-center" style="width: 15%">QTY</th>
-                                <th class="text-right" style="width: 35%">TOTAL</th>
+                                <th style="width: 39%">Description</th>
+                                <th class="text-center" style="width: 13%">Qty</th>
+                                <th class="text-right" style="width: 23%">Price</th>
+                                <th class="text-right" style="width: 25%">Amount</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -211,11 +236,11 @@ export const generateReceiptHtml = (orderData) => {
                                 <tr>
                                     <td>
                                         <span class="item-name">${escapeHtml(item.sinhala_name || item.item_name || item.name)}</span>
-                                        <span class="item-meta">RS ${unitPrice.toFixed(2)} /unit</span>
                                         ${unitDiscount > 0 ? `<span class="item-meta">Discount RS ${unitDiscount.toFixed(2)} /unit</span>` : ''}
                                     </td>
                                     <td class="text-center bold" style="font-size: 13px;">${quantity}</td>
-                                    <td class="text-right bold" style="font-size: 12px;">${lineTotal.toFixed(2)}</td>
+                                    <td class="text-right">${unitPrice.toFixed(2)}</td>
+                                    <td class="text-right bold">${lineTotal.toFixed(2)}</td>
                                 </tr>
                             `;
                             }).join('')}
@@ -251,7 +276,7 @@ export const generateReceiptHtml = (orderData) => {
                         ` : ''}
                         
                         <tr class="payable-row">
-                            <td class="label">TOTAL PAYABLE:</td>
+                            <td class="label">RECEIPT TOTAL:</td>
                             <td class="amount">RS ${parseFloat(grandTotal || 0).toFixed(2)}</td>
                         </tr>
                     </table>
@@ -263,14 +288,11 @@ export const generateReceiptHtml = (orderData) => {
                                 <td class="text-right uppercase">${safePaymentMethod}</td>
                             </tr>
                             <tr>
-                                <td>${paymentMethod === 'cash' || paymentMethod === 'partial_cash' ? 'CASH RECEIVED:' : 'AMOUNT PAID:'}</td>
-                                <td class="text-right">RS ${amountReceived.toFixed(2)}</td>
-                            </tr>
-                            ${amountPaid > 0.01 && amountPaid !== amountReceived ? `
-                            <tr>
-                                <td>AMOUNT APPLIED:</td>
+                                <td>AMOUNT PAID:</td>
                                 <td class="text-right">RS ${amountPaid.toFixed(2)}</td>
                             </tr>
+                            ${(paymentMethod === 'cash' || paymentMethod === 'partial_cash') && amountReceived !== amountPaid ? `
+                                <tr><td>CASH RECEIVED:</td><td class="text-right">RS ${amountReceived.toFixed(2)}</td></tr>
                             ` : ''}
                             ${actualChange > 0.01 ? `
                             <tr>
@@ -282,15 +304,23 @@ export const generateReceiptHtml = (orderData) => {
                     </div>
 
                     ${unpaidAmount > 0.01 ? `
-                    <div style="margin-top: 8px; padding: 6px; border: 2px solid #000; text-align: center; border-style: double;">
-                        <div style="font-size: 10px; font-weight: 700;">OUTSTANDING AMOUNT</div>
-                        <div class="bold" style="font-size: 16px;">RS ${unpaidAmount.toFixed(2)}</div>
-                    </div>
+                        <table class="summary-table">
+                            <tr class="bold"><td>BALANCE DUE:</td><td class="amount">RS ${unpaidAmount.toFixed(2)}</td></tr>
+                        </table>
+                    ` : ''}
+
+                    ${totalDiscounts > 0.01 ? `
+                        <table class="summary-table">
+                            <tr class="discount-total bold">
+                                <td>Total Sales Discounts:</td>
+                                <td class="amount">RS ${totalDiscounts.toFixed(2)}</td>
+                            </tr>
+                        </table>
                     ` : ''}
 
                     <div class="footer">
-                        <div class="bold">--- THANK YOU! COME AGAIN ---</div>
-                        <div style="margin-top: 4px; font-size: 8px; opacity: 0.7;">Powered by BL POS system</div>
+                        <div class="bold">*** Thank you, come again! ***</div>
+                        <div style="margin-top: 4px; font-size: 8px;">Powered by KCD POS system</div>
                     </div>
                 </div>
             </body>
