@@ -39,6 +39,22 @@ const AppContent = () => {
   const { user } = useAuth();
   const [lastUserRole, setLastUserRole] = React.useState(null);
 
+  React.useEffect(() => {
+    const blurNumberInputOnWheel = (event) => {
+      const input = event.target;
+      if (
+        input instanceof HTMLInputElement &&
+        input.type === 'number' &&
+        document.activeElement === input
+      ) {
+        input.blur();
+      }
+    };
+
+    document.addEventListener('wheel', blurNumberInputOnWheel, { capture: true, passive: true });
+    return () => document.removeEventListener('wheel', blurNumberInputOnWheel, true);
+  }, []);
+
   const navigateToTab = (nextTab) => {
     if (activeTabRef.current === nextTab) return;
     navigationHistoryRef.current.push(activeTabRef.current);
