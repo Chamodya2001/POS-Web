@@ -427,7 +427,7 @@ const CheckoutModal = ({
     );
 };
 
-const CartPanel = () => {
+const CartPanel = ({ onReceiptClose }) => {
     const { t } = useLanguage();
     const { user } = useAuth();
     const {
@@ -804,7 +804,10 @@ const CartPanel = () => {
 
             <ReceiptPreviewModal
                 isOpen={isReceiptOpen}
-                onClose={() => setIsReceiptOpen(false)}
+                onClose={() => {
+                    setIsReceiptOpen(false);
+                    onReceiptClose?.();
+                }}
                 orderData={lastOrderData}
             />
         </div>

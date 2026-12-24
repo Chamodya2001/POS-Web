@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Filter, Plus } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import clsx from 'clsx';
 import { useProducts } from '../../context/ProductContext';
 
 
-const ProductGrid = () => {
+const ProductGrid = ({ barcodeInputRef }) => {
     const {
         products,
         categories: CATEGORIES,
@@ -16,6 +16,12 @@ const ProductGrid = () => {
     const [activeCategory, setActiveCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const { addToCart } = useCart();
+
+    useEffect(() => {
+        if (!loading) {
+            barcodeInputRef.current?.focus();
+        }
+    }, [barcodeInputRef, loading]);
 
     const filteredProducts = products.filter((product) => {
         const matchesCategory = activeCategory === 'all' || product.category === activeCategory;
@@ -106,7 +112,7 @@ const ProductGrid = () => {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        autoFocus
+                        ref={barcodeInputRef}
                         className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 shadow-sm transition-all"
                     />
                 </div>

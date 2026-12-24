@@ -65,25 +65,25 @@ export const generateReceiptHtml = (orderData) => {
                     .text-right { text-align: right !important; }
                     .bold { font-weight: 700; }
                     
-                    .header { margin-bottom: 8px; }
+                    .header { margin-bottom: 4px; }
                     .shop-name { font-size: 18px; font-weight: 700; margin-top: 2mm; margin-bottom: 1mm; }
                     .shop-info { font-size: 10px; color: #000; line-height: 1.2; }
                     
                     .divider { 
                         border-top: 2px solid #000; 
-                        margin: 4px 0;
+                        margin: 3px 0;
                     }
                     
                     .meta-table { 
                         width: 100%;
                         font-size: 10px;
-                        margin-bottom: 5px;
+                        margin-bottom: 3px;
                         font-weight: 600;
                     }
 
                     .customer-info {
-                        margin-bottom: 8px;
-                        padding: 4px 0;
+                        margin-bottom: 4px;
+                        padding: 3px 0; 
                         border-bottom: 1px solid #000;
                         font-size: 11px;
                     }
@@ -91,14 +91,14 @@ export const generateReceiptHtml = (orderData) => {
                     .table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
                     .table th { 
                         text-align: left;
-                        padding: 6px 0;
+                        padding: 3px 0; 
                         font-weight: 700;
                         border-bottom: 1.5px solid #000;
                         border-top: 1.5px solid #000;
                         text-transform: uppercase;
                     }
                     .table td { 
-                        padding: 6px 0; 
+                        padding: 2px 0; 
                         vertical-align: middle;
                         border-bottom: 1px dotted #ccc;
                         overflow: hidden;
@@ -110,12 +110,12 @@ export const generateReceiptHtml = (orderData) => {
                     
                     .summary-table { 
                         width: 100%; 
-                        margin-top: 6px;
+                        margin-top: 7px; 
                         border-top: 1.5px solid #000;
                         border-collapse: collapse;
                     }
                     .summary-table td { 
-                        padding: 5px 0; 
+                        padding: 3px 0; 
                         vertical-align: baseline; 
                         line-height: normal;
                     }
@@ -126,24 +126,24 @@ export const generateReceiptHtml = (orderData) => {
                         border-top: 2px solid #000;
                     }
                     .payable-row td { 
-                        padding: 10px 0 !important; 
+                        padding: 6px 0 !important; 
                         font-size: 16px !important; 
                         font-weight: 700 !important;
                     }
 
                     .payment-box {
-                        margin-top: 8px;
-                        padding: 6px;
+                        margin-top: 5px;
+                        padding: 4px;
                         border: 1px solid #000;
                     }
                     .payment-box table { width: 100%; border-collapse: collapse; }
                     .payment-box td { font-weight: 600; padding: 2px 0; font-size: 10px; vertical-align: baseline; }
                     
                     .footer { 
-                        margin-top: 15px; 
+                        margin-top: 4px; 
                         text-align: center;
                         font-size: 10px;
-                        padding-bottom: 20mm;
+                        padding-bottom: 2mm;
                     }
                     
                     @media print {
